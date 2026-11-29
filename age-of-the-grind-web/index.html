@@ -1,0 +1,993 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Age of the Grind — Grind2Give</title>
+<meta name="description" content="Age of the Grind — the Grind2Give kingdom game. Build, train, explore, conquer. Play free in your browser.">
+<style>
+*{box-sizing:border-box}body{margin:0;overflow-x:hidden;background:#050505;color:#f2f2f2;font-family:Arial,Helvetica,sans-serif}
+.wrap{max-width:520px;margin:0 auto;padding:10px}
+h1{font-size:20px;margin:4px 0 2px;color:#00ff41;letter-spacing:.5px}.sub{color:#bbb;font-size:13px;margin-bottom:8px}
+#scene{width:100%;aspect-ratio:1/1;object-fit:cover;border:2px solid #00ff41;border-radius:12px;display:block;background:#111}
+.lvl{text-align:center;font-weight:bold;font-size:18px;margin:8px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.stat{background:#151515;border:1px solid #2c2c2c;border-radius:9px;padding:7px 8px;font-size:13px}.stat b{display:block;font-size:17px;color:#fff}
+.happy{font-weight:bold}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}
+button{background:#101d10;color:#eaffea;border:1px solid #00ff41;border-radius:10px;padding:11px 6px;font-size:14px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.38}button:active{background:#00ff41;color:#000}
+button.house{background:#141414;border-color:#555;color:#ddd}
+button.endturn{grid-column:1/-1;background:#00ff41;color:#000;font-size:17px;padding:14px 6px}
+#log{background:#101010;border:1px solid #2c2c2c;border-radius:9px;padding:8px;font-size:13px;min-height:44px;color:#d8ffd8}
+#ticker{background:#0b0f0b;border:1px solid #244024;border-radius:9px;padding:8px;font-size:12.5px;color:#b9d9b9;margin-top:7px;line-height:1.5}
+#ticker b{color:#00ff41}
+#pop{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:999;overflow-y:auto}
+.card{background:#151515;border:2px solid #00ff41;border-radius:14px;padding:16px;max-width:430px;width:100%;text-align:center;max-height:92vh;overflow-y:auto}.card h2{margin:4px 0 8px;color:#00ff41}
+.card .btns{grid-template-columns:1fr}
+.small{font-size:12px;color:#aaa;text-align:center;margin:10px 0}
+.pillars{margin:8px 0}
+.pbar{display:flex;align-items:center;gap:7px;font-size:12.5px;margin:4px 0}
+.pbar .plabel{width:86px;text-align:right;color:#ccc}
+.pbar .ptrack{flex:1;background:#1c1c1c;border:1px solid #333;border-radius:6px;height:14px;overflow:hidden}
+.pbar .pfill{height:100%;border-radius:5px}
+.pbar .pval{width:32px;color:#fff;font-weight:bold}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.tile{background:#151515;border:1px solid #2c2c2c;border-radius:9px;padding:8px 2px 6px;text-align:center;font-size:11px;color:#ccc;cursor:pointer;min-height:64px}
+.tile .tic{font-size:22px;display:block;line-height:1.15}
+.tile.empty{border-style:dashed;color:#6a6;color:#5f7a5f}
+.tile:active{border-color:#00ff41}
+.tile .tstar{color:#ffd94d}
+.secttl{font-size:13px;color:#00ff41;font-weight:bold;margin:10px 0 2px;letter-spacing:.4px}
+input[type=range]{width:100%;accent-color:#00ff41}
+.slidrow{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.slidrow .sl{width:86px;text-align:right}
+.slidrow .sv{width:36px;font-weight:bold}
+.tabrow{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px}
+.tabbtn.on{background:#00ff41;color:#000}
+.storeitem{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#101010;border:1px solid #2c2c2c;border-radius:9px;padding:8px;margin:6px 0;font-size:13px;text-align:left}
+.storeitem button{padding:8px 10px;font-size:13px;white-space:nowrap}
+/* Landscape stage (Art, Nov 28): map in the center, Work on the
+   left flank, Housekeeping on the right. Portrait stacks the city
+   first, then the buttons — same DOM, CSS order does the work. */
+.stage{display:flex;flex-direction:column}
+.colC{order:1}.colL{order:2}.colR{order:3}
+@media (orientation:landscape) and (min-width:760px){
+ .wrap{max-width:1460px}
+ .stage{display:grid;grid-template-columns:232px 1fr 252px;gap:12px;align-items:start}
+ .colC{order:0}.colL{order:0}.colR{order:0}
+ .colL .btns,.colR .btns{grid-template-columns:1fr}
+ #grid{grid-template-columns:repeat(8,1fr)}
+ .tile{min-height:52px;font-size:10px;padding:5px 1px 4px}
+ .tile .tic{font-size:18px}
+ #scene{aspect-ratio:16/6.5}
+ .stats{grid-template-columns:repeat(5,1fr)}
+}
+</style></head><body><div id="lock" style="position:fixed;inset:0;z-index:2000;background:#000;display:flex;align-items:center;justify-content:center;padding:18px">
+ <div style="max-width:420px;width:100%;text-align:center;border:1px solid #00ff41;border-radius:14px;padding:26px 20px;background:#0a0a0a">
+  <div style="font-size:44px">🏰</div>
+  <h1 style="color:#00ff41;margin:8px 0 4px;font-size:26px">AGE OF THE GRIND</h1>
+  <p style="color:#ccc;font-size:14px;line-height:1.5">This kingdom is <b>invite-only</b> right now.<br>If Mr. Grind shared the key with you, enter it below — or open the link he sent you and the gate opens itself.</p>
+  <input id="gatekey" placeholder="Enter the key" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #00ff41;background:#000;color:#fff;font-size:16px;text-align:center">
+  <div id="gateerr" style="display:none;color:#ff5555;font-size:13px;margin-top:8px">That key doesn't fit this gate. Check it and try again.</div>
+  <button onclick="tryKey()" style="margin-top:12px;width:100%;padding:12px;border-radius:8px;border:none;background:#00ff41;color:#000;font-size:16px;font-weight:bold;cursor:pointer">🔓 Enter the Kingdom</button>
+  <p style="color:#888;font-size:12px;margin-top:14px">No key? Tap <b>/game</b> in @Grind2GiveBot — the bot holds the door.</p>
+ </div>
+</div>
+<script>
+/* Invite gate (Nov 28): the game is locked while Mr. Grind hand-picks
+   his testers. The key travels in the link he shares (?k=...) and in
+   the bot's /game button. A soft lock by design — it keeps the gate
+   honest for visitors; the key lives in ACCESS_KEY below, one line
+   to change. Once unlocked, this browser remembers. */
+var ACCESS_KEY='GRIND2540';
+function gateOpen(){ try{localStorage.setItem('aotg_gate','1')}catch(e){} var l=document.getElementById('lock'); if(l)l.style.display='none'; }
+function tryKey(){ var v=(document.getElementById('gatekey').value||'').trim(); if(v===ACCESS_KEY){ gateOpen(); } else { document.getElementById('gateerr').style.display='block'; } }
+(function(){ try{ var q=new URLSearchParams(location.search); if(q.get('k')===ACCESS_KEY){ gateOpen(); if(history.replaceState)history.replaceState(null,'',location.pathname); return; } if(localStorage.getItem('aotg_gate')==='1'){ var l=document.getElementById('lock'); if(l)l.style.display='none'; } }catch(e){} })();
+document.addEventListener('keydown',function(e){ var l=document.getElementById('lock'); if(e.key==='Enter'&&l&&l.style.display!=='none'){ tryKey(); } });
+</script>
+<button id="mutebtn" onclick="toggleMute()" title="Sound on/off" style="position:fixed;top:8px;right:8px;z-index:1000;background:rgba(0,0,0,.55);border:1px solid #00ff41;border-radius:50%;width:38px;height:38px;font-size:17px;color:#fff;cursor:pointer">🔊</button><div class="wrap">
+<h1>AGE OF THE GRIND</h1><div class="sub">The Grind2Give kingdom game — Mr. Grind's kingdom, now on the web. Nothing moves until you take a turn: 3 Work Points, four pillars, five rival kingdoms.</div>
+
+<div id="home" style="position:fixed;inset:0;background:#000;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center">
+<div style="font-family:Anton,Arial;font-size:38px;color:#00ff41;letter-spacing:2px">AGE OF THE GRIND</div>
+<div style="color:#fff;font-size:19px;margin:2px 0 14px">⚔️ A Grind2Give Kingdom ⚔️</div>
+<img src="title.jpg" style="width:min(78vw,340px);aspect-ratio:1/1;object-fit:cover;border:2px solid #00ff41;border-radius:14px">
+<div style="color:#bbb;font-size:14px;margin:14px 0 18px">Build. Train. Explore. Conquer.<br>Now turn by turn — rule your kingdom.</div>
+<button onclick="pressStart()" style="background:#00ff41;color:#000;border:none;padding:16px 42px;font-size:21px;font-weight:bold;border-radius:12px">▶ PRESS START</button>
+</div>
+<div id="worldmap" style="position:fixed;inset:0;background:rgba(0,0,0,.97);z-index:48;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:18px;overflow-y:auto">
+<div style="color:#00ff41;font-size:24px;font-weight:bold;margin:6px 0 2px">🗺️ Choose Your Country</div>
+<div style="color:#ccc;font-size:14px;text-align:center;max-width:430px;margin-bottom:10px">One world, the same for every player. Two continents, one sea between them — and ships already sailing it. Where your kingdom stands is <b>its look, never its strength</b>: every country is offered to everyone, and none of them pays better than another.</div>
+<img src="worldmap.jpg" style="width:100%;max-width:520px;border-radius:10px;border:1px solid #2c2c2c">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:520px;margin-top:12px">
+<button class="setbtn" data-setting="mountain" onclick="chooseSetting('mountain')">⛰️ Mountain Country</button>
+<button class="setbtn" data-setting="forest" onclick="chooseSetting('forest')">🌲 Deep Forest</button>
+<button class="setbtn" data-setting="coast" onclick="chooseSetting('coast')">🌊 Ocean Coast</button>
+<button class="setbtn" data-setting="lake" onclick="chooseSetting('lake')">💧 Lakeshore</button>
+<button class="setbtn" data-setting="plains" onclick="chooseSetting('plains')">🌾 Golden Plains</button>
+</div>
+<div style="color:#888;font-size:12px;margin-top:10px;text-align:center">Found by the sea and your harbor is yours; found inland and the rivers carry your goods to the same ocean. No one is landlocked out of the world.</div>
+</div>
+<div id="howto" style="position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:49;display:none;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:left;overflow-y:auto">
+<div style="color:#00ff41;font-size:26px;font-weight:bold;margin-bottom:12px">📖 How to Play</div>
+<div style="color:#ddd;font-size:15px;line-height:1.55;max-width:430px">
+🔄 <b>Turns, not ticks.</b> Nothing happens until you take a turn. Each turn you get <b>3 Work Points</b>: Build, Train, Explore, Research and Justice cost 1 — <b>Attack costs 2</b>. Placing from your Storehouse, the Market, Feasts, Diplomacy and the Store are <b>free housekeeping</b>.<br><br>
+🏛️ <b>Four pillars hold your kingdom up:</b> Fed, Quality of Life, Safe and Health. Every building <b>covers</b> a number of people — and covers <b>more as it levels up</b>. Outgrow the coverage and that pillar falls. <b>Fed</b> reads your granary: the fuller your food stores stand against your Warehouse cap, the better fed your people feel. Hunger slows a kingdom here — it never makes graves. <b>Happiness is the average of the four</b>, and happy kingdoms produce faster.<br><br>
+🌾 Food is 1:1 — every soul eats 1 food when the turn ends — your soldiers are your own people under arms, and your leader eats 1 besides. One Farm stands on a Pond, and its harvest <b>doubles with every level</b>: 8 · 16 · 32 · 64 · 128 — a maxed farm feeds the whole hundred. Your <b>Warehouse</b> sets how much you can hold: the castle cellar holds 50 of each resource; a Warehouse holds 100, and its cap <b>doubles with every level</b>.<br><br>
+🗺️ <b>The map starts big:</b> 48 plots from day one, sized for the kingdom you will become — it never grows. Your buildings grow <b>up</b> instead: every one of them climbs to Level 5 in this era. <b>One of each building</b> serves the whole kingdom — Cottages and Apartments are the only multiples. Six plots at the head of your land are the <b>castle grounds</b>: your home founds there, and the castle fills 4 of them, 5 at Level 10, all 6 at Level 20. Tap an empty plot to build; tap a building to see it — and to upgrade it. Money never buys land. Your <b>home</b> is founded by your own tap at the start — and never moves. <b>Farms, Sawmills and Mason Mills rise only on the land that feeds them</b> — Pond, Forest, Outcrop. Everything else builds anywhere you choose. This is a game of choices; the land names its price before you pay it.<br><br>
+🧭 <b>Explore</b> and you may find a battle, a <b>mission</b> (accept or decline — kindness can bless you, or wear a thief's face), workers, or supplies. <b>Wins climb levels:</b> 5 wins to leave Level 1, then 10 a level — and 20 explores every level. Losing never costs your level; the winner ransacks 20%.<br><br>🕵️ <b>Scouts</b> report a town's strength before you commit — at level 1 their word can be off by <b>9</b>; train them at the Training Ground, and a level-10 scout is off by only <b>1</b>. If the report scares you, withdraw: the road is spent, but nobody dies.<br><br>
+🌲 <b>The land provides:</b> your map carries <b>Forests, Stone Outcrops and Ponds</b> — two of each. A Farm, Sawmill or Mason Mill rises only on its own land, and the land blesses it with <b>+3 every turn</b>. Which tile hosts which building is your choice.<br><br>🏗️ <b>Every building can be upgraded.</b> Tap it, pay its build price again plus 1 Work Point, and it climbs a level: harvests double, mills and coverage multiply, cottages gain a story, the Warehouse doubles your stores. Growth is up, not out.<br><br>⚖️ Neglect breeds crime and sickness. Catch a thief with a Watch, Courthouse and Jail — then run the <b>second-chance program</b> (Justice, needs a Chapel) and a prisoner comes home a citizen. Nobody is thrown away.<br><br>
+🏰 Five rival kingdoms take their turns after yours — watch the world ticker. The Warlord raids the weak. Allies stand in your defense. 💤 The <b>Autopilot</b> can work while you sleep — but it never attacks, never accepts missions, and earns no reward points.<br><br>
+🪙 <b>G Coin</b> comes from missions, battles and the Market. Premium looks live on the web store at grind2give.org — beauty only, never power.
+</div>
+<div style="margin-top:18px;display:flex;gap:10px">
+<button onclick="enterGame()" style="background:#00ff41;color:#000;border:none;padding:13px 26px;font-size:17px;font-weight:bold;border-radius:10px">▶ Start Playing</button>
+<button onclick="enterGame()" style="background:#222;color:#fff;border:1px solid #555;padding:13px 22px;font-size:17px;border-radius:10px">Skip ▸</button>
+</div>
+</div>
+<div class="stage">
+<div class="colL"><div class="secttl">⚒️ WORK — spend your Work Points</div><div class="btns" id="btns"></div></div>
+<div class="colC">
+<img id="scene" src="scene-start.jpg">
+<div class="lvl" id="lvl"></div><div class="lvl" id="gcoin" style="color:#ffd94d"></div><div class="lvl" id="ptsline" style="color:#9fd8ff;font-size:14px"></div>
+<div class="stats" id="stats"></div>
+<div class="pillars" id="pillars"></div>
+<div class="secttl">🏘️ YOUR CITY — tap a plot</div>
+<div id="grid"></div>
+</div>
+<div class="colR"><div class="secttl">🏠 HOUSEKEEPING — always free</div><div class="btns" id="housebtns"></div>
+<div id="log"></div>
+<div id="ticker"></div>
+<div class="small">Food rule: every soul in your kingdom — and your leader besides — eats 1 food at end of turn. Your stores are capped by your Warehouse. G Coin is in-game only. You level by conquering — never by spending.</div>
+<button style="width:100%" onclick="openMenu()">⚙️ Menu</button></div>
+</div>
+</div>
+<div id="fight" style="position:fixed;inset:0;background:#000;display:none;z-index:10;align-items:center;justify-content:center"><video id="fightVid" playsinline style="width:100%;max-height:100%"></video><div style="position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-weight:bold;text-shadow:0 1px 4px #000">⚔️ The armies clash…<br><button onclick="fightSkip()" style="margin-top:10px;background:#00ff41;color:#000;border:none;padding:12px 22px;font-size:16px">⏭ Skip Battle</button></div></div>
+<div id="pop"><div class="card"><h2 id="popT"></h2><div id="popB"></div><div class="btns" id="popBtns"></div></div></div>
+<script>
+/* Web build (Nov 28): Age of the Grind lives at grind2give.org/game.
+   No Telegram WebApp here — the game runs in any browser, and the
+   G2G store can send and receive G2G on the open web. */
+const VIDS=["loops/loop-01.webp","loops/loop-02.webp","loops/loop-03.webp","loops/loop-04.webp","loops/loop-05.webp","loops/loop-06.webp","loops/loop-07.webp","loops/loop-08.webp","loops/loop-09.webp","loops/loop-10.webp","loops/loop-11.webp","loops/loop-12.webp","loops/loop-13.webp","loops/loop-14.webp","loops/loop-15.webp","loops/loop-16.webp","loops/loop-17.webp","loops/loop-18.webp","loops/loop-19.webp","loops/loop-20.webp","loops/loop-21.webp","loops/loop-22.webp","loops/loop-23.webp","loops/loop-24.webp","loops/loop-25.webp"];
+/* --- Mission parts tables (carried from the v1 sample) --- */
+const GWHO=['a wounded knight','a widow with two small children','a band of hungry pilgrims','a merchant whose cart broke down','a young fisherman','an old shepherd','a runaway apprentice','a feverish traveling bard','a stonemason and his boy','a lost little girl','a scarred sellsword','a midwife on an urgent errand','a gravedigger with a broken spade','a falconer searching for his bird','twin brothers arguing over a cart','a mute goatherd','a bell founder far from home','a tax collector robbed and left tied to a tree','a bride whose wedding party was rained out','a leper calling softly from a distance'];
+const GPLACE=[['on the forest road','road'],['at the river ford','river'],['outside your front gate','gate'],['on the village green','village'],['in the deep forest','road'],['by the farm fields','village'],['at the old stone bridge','river'],['on the pilgrim trail','road']];
+const GTROUBLE=['They have not eaten in two days.','One of them burns with a fever and cannot walk.','They are trapped, and cannot get free alone.','They lost everything to the road, and night is coming.','Something out there is hunting them.','They weep over what the storm took in the night.','Without help, they will not see the morning.','They were robbed and left with nothing but the clothes they wear.','They guard a child too weak to walk another step.','Their strength is gone — all they have left is hope that someone stops.'];
+const GPOS=[['They were exactly who they seemed — and they repay kindness the best way they can: by joining your kingdom.',{ppl:2}],['Grateful beyond words, they press supplies into your hands before they go.',{food:14}],['They leave a gift of timber and stone at your gate, with their thanks.',{wood:10,stone:8}],['A purse of coin changes hands, and their blessing goes with it.',{gc:5,hap:5}],['Word of your mercy spreads through three villages. Your people stand taller all week.',{hap:12}],['One of them knows war the way bards know songs — and drills your warriors before leaving.',{war:1}]];
+const GNEG=[["A kind face, a thief's heart. Your supplies are lighter by morning.",{food:-12}],['It was a setup — hands grabbed for your stores the moment your guard dropped.',{wood:-10,stone:-6}],['The sickness they carried spreads through a cottage before it breaks.',{hap:-10,food:-6}],['They ate like an army and slipped away before dawn.',{food:-16}],['A rescuer takes a bad fall in the helping. He will mend — slowly.',{war:-1}],['The coin they paid their thanks with was clipped and false.',{gc:-4}]];
+function genMission(){let w=GWHO[Math.floor(Math.random()*GWHO.length)];let pl=GPLACE[Math.floor(Math.random()*GPLACE.length)];let tr=GTROUBLE[Math.floor(Math.random()*GTROUBLE.length)];
+ let good=Math.random()<0.65;let o=good?GPOS[Math.floor(Math.random()*GPOS.length)]:GNEG[Math.floor(Math.random()*GNEG.length)];
+ return {who:w,place:pl[0],trouble:tr,good:good,outText:o[0],out:o[1]};}
+/* --- Sound: original synthesized set from the v1 sample. All playback
+   starts from a tap (phone rule): ambience() is first called by
+   pressStart. Mute choice persists in localStorage. --- */
+const SND={list:[]};
+function sndInit(){ if(SND._i)return; SND._i=1;
+  const mk=(n,loop,vol)=>{const a=new Audio('snd/'+n+'.mp3');a.loop=!!loop;a.volume=vol;a.preload='auto';SND[n]=a;SND.list.push(a);return a};
+  mk('theme',1,0.30); mk('chant',1,0.15);
+  mk('horn',0,0.9); mk('build',0,0.9); mk('coin',0,0.75); mk('chime',0,0.8);
+  mk('low',0,0.8); mk('feast',0,0.85); mk('clank',0,0.8);
+  SND.muted=false; try{SND.muted=localStorage.getItem('g2gmute')==='1'}catch(e){}
+  applyMute();
+}
+function applyMute(){ const b=document.getElementById('mutebtn'); if(b)b.textContent=SND.muted?'🔇':'🔊';
+  SND.list.forEach(a=>{a.muted=!!SND.muted}); }
+function toggleMute(){ sndInit(); SND.muted=!SND.muted;
+  try{localStorage.setItem('g2gmute',SND.muted?'1':'0')}catch(e){} applyMute(); }
+function ambience(){ sndInit();
+  if(SND.theme.paused){const p=SND.theme.play(); if(p&&p.catch)p.catch(function(){})}
+  if(SND.chant.paused){const p=SND.chant.play(); if(p&&p.catch)p.catch(function(){})} }
+function sfx(n){ sndInit(); const a=SND[n]; if(!a||SND.muted)return;
+  try{a.currentTime=0; const p=a.play(); if(p&&p.catch)p.catch(function(){})}catch(e){} }
+sndInit();
+
+/* ================= STATE ================= */
+const AI_DEFS=[
+ {id:'builder', name:'The Builder', icon:'🏰', base:0, grow:0.12},
+ {id:'warlord', name:'The Warlord', icon:'⚔️', base:1, grow:0.32},
+ {id:'merchant',name:'The Merchant',icon:'💰', base:-1,grow:0.10},
+ {id:'scholar', name:'The Scholar', icon:'📚', base:-1,grow:0.14},
+ {id:'shepherd',name:'The Shepherd',icon:'🕊️', base:0, grow:0.10}
+];
+let S;
+function freshAI(){return AI_DEFS.map(d=>({id:d.id,str:Math.max(1,1+d.base),bonus:0,wealth:60+Math.floor(Math.random()*60)}))}
+function fresh(){return {
+ level:1,turn:1,wp:3,
+ wood:29,stone:19,food:34,gcoin:30,
+ people:5,warrior:1,leader:1,
+ plots:(()=>{const a=new Array(48).fill(null);[0,1,2,8,9,10].forEach(i=>a[i]={grounds:true});a[14]={feat:'forest'};a[39]={feat:'forest'};a[21]={feat:'outcrop'};a[44]={feat:'outcrop'};a[25]={feat:'pond'};a[34]={feat:'pond'};return a})(),storehouse:{},
+ warCost:5,leadCost:5,scout:1,scoutCost:5,
+ wins:0,explores:0,almostShown:false,
+ prisoners:0,reforming:[],taken:0,captives:0,captiveFrom:null,sick:0,sickTurns:0,crimeHeat:0,feast:0,
+ traded:false,research:0,ironDone:false,proposedTurn:-1,sinceFeat:0,
+ allies:[],ai:freshAI(),petitions:[],report:[],ticker:[],
+ points:0,pts:{date:'',earned:0},lastDayStr:'',
+ cosmetics:{},opened:false,founding:true,setting:null,popV2:true,invited:false,drill:1,drillCost:5
+}}
+function plotCount(){return 48} /* the map starts big and never grows (Art, Nov 28) */
+function save(){try{let x=JSON.parse(JSON.stringify(S));delete x.pendingMission;localStorage.setItem('g2gkingdom2',JSON.stringify(x))}catch(e){}}
+function load(){try{let x=localStorage.getItem('g2gkingdom2');if(x){S=JSON.parse(x);S.plots=(S.plots||[]).map(p=>typeof p==='string'?{id:p}:p);if(S.scout==null){S.scout=1;S.scoutCost=5}
+if(!S.popV2){S.people=(S.people||0)+(S.warrior||0);S.popV2=true} if(S.invited===undefined)S.invited=false; if(S.drill==null){S.drill=1;S.drillCost=5} if(S.taken==null){S.taken=0;S.captives=0;S.captiveFrom=null}
+if(!S.plots.some(p=>p&&p.feat)){const ft=['forest','outcrop','pond'];let n=0;for(let i=0;i<plotCount()&&n<3;i++){const q=S.plots[i];if(!(q&&q.id)&&!(q&&q.feat)){if(!S.plots[i])S.plots[i]={};S.plots[i].feat=ft[n++];}}}
+while(S.plots.length<48)S.plots.push(null);
+S.plots.forEach(p=>{if(p&&p.id&&p.lv==null)p.lv=p.star?2:1; if(p)delete p.star});
+if(!S.groundsV){S.groundsV=true;[0,1,2,8,9,10].forEach(i=>{const q=S.plots[i];if(!q||!q.id||q.id==='home'){if(!S.plots[i])S.plots[i]={};S.plots[i].grounds=true}})}
+S.founding=!S.plots.some(p=>p&&p.id==='home'); if(S.setting===undefined)S.setting=null;
+return}}catch(e){} S=fresh()}
+function resetGame(){S=fresh();save();closePop();render();say('A brand new kingdom. Same fair start everybody gets: open land, its forests, outcrops and ponds upon it, castle grounds at its head, and a home waiting on your choice. Found it well.');showWorld()}
+function todayStr(){return new Date().toDateString()}
+function addPoints(n){ if(window.IN_SLEEP)return 0;
+ const t=todayStr(); if(S.pts.date!==t){S.pts.date=t;S.pts.earned=0}
+ const add=Math.max(0,Math.min(n,30-S.pts.earned));
+ if(add>0){S.pts.earned+=add;S.points+=add} return add; }
+function dayBonus(){ const t=todayStr(); if(S.lastDayStr!==t){S.lastDayStr=t; const a=addPoints(2); if(a>0)tick('⭐ First turn of the day: +'+a+' reward points.')} }
+
+/* ================= BUILDINGS ================= */
+/* cost = resources to build with Work Points. gc = G Coin store price.
+   LEVELS build (Art, Nov 28): every building climbs Lv 1-5 — upgrade
+   costs the full base price + 1 WP. The farm's harvest DOUBLES per
+   level; mills and coverage multiply by level. One of each building
+   serves the whole kingdom; cottages + apartments are the multiples.
+   The Warehouse's level sets the storage caps (cellar 50, then
+   100 · 200 · 400 · 800 · 1,600). */
+const BLD={
+ home:     {name:'Home',           icon:'🏠', fixed:true, desc:'Your seat. Houses 5 people.'},
+ farm:     {name:'Farm',           icon:'🌾', cost:{wood:10,stone:5},  gc:8,  out:{food:8},   desc:'Stands on a Pond. Its harvest DOUBLES with every level: 8 · 16 · 32 · 64 · 128.'},
+ sawmill:  {name:'Sawmill',        icon:'🪵', cost:{wood:15,stone:5},  gc:10, out:{wood:6},   desc:'Stands on a Forest. Makes 6 wood a turn, multiplied by its level.'},
+ mason:    {name:'Mason Mill',     icon:'⛏️', cost:{wood:15,stone:10}, gc:10, out:{stone:6},  desc:'Stands on a Stone Outcrop. Makes 6 stone a turn, multiplied by its level.'},
+ cottage:  {name:'Cottage',        icon:'🏡', cost:{wood:10,stone:5},  gc:8,  capAdd:5,       desc:'Room for 5. Every level adds a story: +5 beds.'},
+ apartment:{name:'Apartment',      icon:'🏢', cost:{wood:20,stone:10}, gc:16, capAdd:10, minLevel:4, desc:'Dense housing: room for 10, +10 every level. Unlocks at kingdom Level 4.'},
+ theater:  {name:'Theater',        icon:'🎭', cost:{wood:20,stone:10}, gc:15, qol:15,         desc:'Quality of Life for 15 people, multiplied by its level.'},
+ chapel:   {name:'Chapel',         icon:'⛪', cost:{wood:15,stone:15}, gc:15, qol:10,         desc:'Quality of Life for 10 per level. Enables the second-chance program.'},
+ gardens:  {name:'Gardens',        icon:'🌷', cost:{wood:8, stone:4},  gc:6,  qol:8,          desc:'Quality of Life for 8 people, multiplied by its level.'},
+ bathhouse:{name:'Spa',            icon:'🧖', cost:{wood:12,stone:12}, gc:12, qol:8,health:8, desc:'Quality of Life 8 and Health 8, multiplied by its level.'},
+ watch:    {name:'Watch House',    icon:'🗼', cost:{wood:15,stone:10}, gc:12, safe:15,        desc:'Safety coverage for 15 per level. +3 raid defense per level.'},
+ courthouse:{name:'Courthouse',   icon:'⚖️', cost:{wood:20,stone:20}, gc:20, safe:10,        desc:'Safety coverage for 10 per level. With a Watch and a Jail, thieves get caught.'},
+ jail:     {name:'Jail',           icon:'🔒', cost:{wood:15,stone:20}, gc:18, jailcap:3,      desc:'Holds 3 prisoners per level for the second-chance program.'},
+ school:   {name:'School',         icon:'🏫', cost:{wood:20,stone:10}, gc:18,                 desc:'Enables Research. Every level past 1: +5% production.'},
+ healer:   {name:"Healer's Hut",   icon:'🌿', cost:{wood:10,stone:8},  gc:10, health:12,      desc:'Health coverage for 12 people, multiplied by its level.'},
+ training: {name:'Training Ground',icon:'🎯', cost:{wood:15,stone:10}, gc:14,                 desc:'Enables Train. Every level past 1: training costs 2 less of each resource (min 1).'},
+ barracks: {name:'Barracks',       icon:'⚔️', cost:{wood:20,stone:10}, gc:16,                 desc:"Houses your warriors — five beds per level. Your home's guard room holds the first 2."},
+ market:   {name:'Market',         icon:'🏪', cost:{wood:20,stone:15}, gc:20, minLevel:3,     desc:'Buy and sell with G Coin — better rates at every level. Placeable at Level 3+.'},
+ warehouse:{name:'Warehouse',      icon:'🏭', cost:{wood:25,stone:15}, gc:14,                 desc:'Holds your resources. Lv1 stores 100 of each — and the cap DOUBLES every level (200 · 400 · 800 · 1,600). Without one, the castle cellar holds 50.'}
+};
+const BUILDABLE=['farm','sawmill','mason','cottage','apartment','theater','chapel','gardens','bathhouse','watch','courthouse','jail','school','healer','training','barracks','market','warehouse'];
+/* One of each building serves the whole kingdom (Art, Nov 28).
+   Cottages and Apartments are the only multiples. */
+const SINGLETONS=BUILDABLE.filter(id=>id!=='cottage'&&id!=='apartment');
+function count(id){return S.plots.filter(p=>p&&p.id===id).length}
+function warriorCap(){return 2+5*bldLv('barracks')}
+function armyStr(){return S.warrior*(S.drill||1)}
+function casualties(margin){ if(S.warrior<=0)return 0; let n=1+Math.floor(Math.max(0,margin)/10); const capN=S.warrior===1?1:Math.max(1,Math.floor(S.warrior/2)); n=Math.min(n,capN); S.warrior-=n; S.people-=n; return n }
+function placedCount(){return S.plots.filter(p=>p&&p.id).length}
+function cap(){let t=5;S.plots.forEach(p=>{if(!p)return;if(p.id==='cottage')t+=5*lvlOf(p);if(p.id==='apartment')t+=10*lvlOf(p)});return t}
+function effCap(){return Math.min(100,cap())} /* 100 souls is the kingdom ceiling, every era (Art, Nov 28) */
+function mouths(){return S.people+S.leader}
+function jailCap(){return 3*bldLv('jail')}
+function lvlOf(p){return (p&&p.lv)||1}
+function lvlCap(){return 5} /* Medieval ceiling; later eras raise it (pacing pass) */
+function bldLv(id){const p=S.plots.find(q=>q&&q.id===id);return p?lvlOf(p):0}
+function storeCap(){const w=bldLv('warehouse');return w?100*Math.pow(2,w-1):50}
+function clampStores(){['wood','stone','food'].forEach(r=>{if(S[r]>storeCap())S[r]=storeCap()})}
+function castleFill(){return S.level>=20?6:S.level>=10?5:4}
+function trainCostOf(c){return Math.max(1,c-2*Math.max(0,bldLv('training')-1))}
+function covSum(key){let t=0;S.plots.forEach(p=>{if(!p)return;const b=BLD[p.id];if(b&&b[key])t+=b[key]*lvlOf(p)});return t}
+function scoutErr(){return Math.max(1,10-(S.scout||1))}
+function srLo(e){return Math.max(1,e-scoutErr())}
+function srHi(e){return e+scoutErr()}
+const FEAT={forest:{icon:'🌲',name:'Forest',bld:'sawmill',res:'wood'},outcrop:{icon:'🪨',name:'Stone Outcrop',bld:'mason',res:'stone'},pond:{icon:'💧',name:'Pond',bld:'farm',res:'food'}};
+function featCount(t){let n=0;S.plots.forEach(p=>{if(p&&p.feat===t)n++});return n}
+const NEEDFEAT={farm:'pond',sawmill:'forest',mason:'outcrop'};
+const SETTINGS={mountain:{icon:'⛰️',name:'Mountain Country'},forest:{icon:'🌲',name:'Deep Forest'},coast:{icon:'🌊',name:'Ocean Coast'},lake:{icon:'💧',name:'Lakeshore'},plains:{icon:'🌾',name:'Golden Plains'}};
+function featOK(i,id){const need=NEEDFEAT[id]; if(!need)return true; const p=S.plots[i]; return !!(p&&p.feat===need)}
+function blockFounding(){ if(S.founding){say('🏠 First, found your home — tap any plot of your land. Choose with care: a home cannot be moved.'); return true} return false }
+function prodSum(key){let t=0;S.plots.forEach(p=>{if(!p)return;const b=BLD[p.id];if(b&&b.out&&b.out[key]){const lv=lvlOf(p);t+=((p.id==='farm')?b.out[key]*Math.pow(2,lv-1):b.out[key]*lv)+(p.feat&&FEAT[p.feat]&&FEAT[p.feat].bld===p.id?3:0)}});return t}
+function prodOne(p){const b=BLD[p.id];if(!b||!b.out)return 0;const k=Object.keys(b.out)[0];let v=(p.id==='farm')?b.out[k]*Math.pow(2,lvlOf(p)-1):b.out[k]*lvlOf(p);if(p.feat&&FEAT[p.feat]&&FEAT[p.feat].bld===p.id)v+=3;return v}
+
+/* ================= PILLARS ================= */
+function pillars(){
+ const m=mouths(), ppl=Math.max(1,S.people);
+ const farmOut=prodSum('food');
+ /* Fed reads the granary: how full the food stores stand against
+    the Warehouse cap (Art, Nov 28). Hunger sags happiness — it never
+    makes graves; only war makes casualties. */
+ const fed=Math.round(Math.min(1,S.food/Math.max(1,storeCap()))*100);
+ let qol=Math.min(100,Math.round(covSum('qol')/ppl*100)); if(S.feast>0)qol=Math.min(100,qol+10);
+ let safe=Math.min(100,Math.round(covSum('safe')/ppl*100))-S.crimeHeat; safe=Math.max(0,Math.min(100,safe));
+ let health=Math.min(100,Math.round(covSum('health')/ppl*100))-S.sick*5; health=Math.max(0,Math.min(100,health));
+ const happy=Math.round((fed+qol+safe+health)/4);
+ return {fed:fed,qol:qol,safe:safe,health:health,happy:happy};
+}
+function hapColor(h){return h>=90?'#00ff41':h>=70?'#ffe93d':h>=50?'#ff9d2e':'#ff4545'}
+function hapSpeed(h){return h>=90?1:h>=70?.75:h>=50?.5:.25}
+function winNeed(){return S.level==1?5:10}
+
+/* ================= RENDER ================= */
+function say(t){document.getElementById('log').innerHTML=t}
+function tick(t){S.ticker.push(t);if(S.ticker.length>8)S.ticker=S.ticker.slice(-8);renderTicker()}
+function renderTicker(){document.getElementById('ticker').innerHTML='<b>🌍 The World</b><br>'+(S.ticker.length?S.ticker.join('<br>'):'The rival kingdoms are quiet… for now.')}
+function st(k,v){return '<div class="stat">'+k+'<b>'+v+'</b></div>'}
+function btn(t,f,s,d){return '<button onclick="'+f+'" '+(d?'disabled':'')+'>'+t+'<br><span style="font-weight:normal;font-size:11px">'+s+'</span></button>'}
+function hbtn(t,f,s,d){return '<button class="house" onclick="'+f+'" '+(d?'disabled':'')+'>'+t+'<br><span style="font-weight:normal;font-size:11px">'+s+'</span></button>'}
+function render(){
+ const sc=document.getElementById('scene');
+ if(window.STARTED){const want=VIDS[Math.min(24,S.level-1)];if(sc.getAttribute('src')!==want)sc.src=want}
+ document.getElementById('lvl').textContent='Level '+S.level+' · Medieval Era · Turn '+S.turn+(S.setting&&SETTINGS[S.setting]?' · '+SETTINGS[S.setting].icon+' '+SETTINGS[S.setting].name:'');
+ document.getElementById('gcoin').textContent='🪙 G Coin: '+S.gcoin;
+ const td=S.pts.date===todayStr()?S.pts.earned:0;
+ document.getElementById('ptsline').textContent='⭐ Reward Points: '+S.points+'  (today '+td+' of 30)';
+ const P=pillars(), eat=mouths();
+ document.getElementById('stats').innerHTML=
+  st('Wood',S.wood+' / '+storeCap())+st('Stone',S.stone+' / '+storeCap())+st('Food',S.food+' / '+storeCap()+'  (−'+eat+'/turn)')+
+  st('People',S.people+' of '+effCap())+st('Army Strength',armyStr())+st('Leader Strength',S.leader)+
+  st('Explores',(S.explores||0)+' of 20')+st('Battles Won',Math.min(S.wins||0,winNeed())+' of '+winNeed())+
+  st('Work Points',S.wp+' of 3')+st('Scouts','Lv '+(S.scout||1)+' · ±'+scoutErr());
+ const bar=(label,v)=>{return '<div class="pbar"><div class="plabel">'+label+'</div><div class="ptrack"><div class="pfill" style="width:'+v+'%;background:'+hapColor(v)+'"></div></div><div class="pval">'+v+'</div></div>'};
+ document.getElementById('pillars').innerHTML=
+  bar('🌾 Fed',P.fed)+bar('🎭 Quality of Life',P.qol)+bar('🛡️ Safe',P.safe)+bar('🌿 Health',P.health)+
+  '<div class="pbar"><div class="plabel"><b>Happiness</b></div><div class="ptrack"><div class="pfill" style="width:'+P.happy+'%;background:'+hapColor(P.happy)+'"></div></div><div class="pval" style="color:'+hapColor(P.happy)+'">'+P.happy+'</div></div>'+
+  '<div class="small" style="text-align:left;margin:2px 0">Production speed ×'+hapSpeed(P.happy)+(S.ironDone?' · Ironworking +10%':'')+(bldLv('school')>1?' · School +'+(5*(bldLv('school')-1))+'%':'')+(S.sick>0?' · '+S.sick+' sick (eat, cannot work)':'')+(S.prisoners>0?' · '+S.prisoners+' in jail':'')+(S.reforming.length?' · '+S.reforming.length+' in second-chance':'')+'</div>';
+ /* grid */
+ let g='';
+ const gIdx=[]; for(let i=0;i<plotCount();i++){if(S.plots[i]&&S.plots[i].grounds)gIdx.push(i)}
+ const homeIdx=gIdx.find(i=>S.plots[i]&&S.plots[i].id==='home');
+ const fillSet=(homeIdx===undefined)?[]:gIdx.filter(i=>i!==homeIdx).slice(0,Math.max(0,castleFill()-1));
+ for(let i=0;i<plotCount();i++){const p=S.plots[i];const b=p?BLD[p.id]:null;
+  if(p&&b){const skin=(p.id==='chapel'&&S.cosmetics.cathedral)?' ✨':'';
+   g+='<div class="tile" onclick="tapBuilding('+i+')"><span class="tic">'+b.icon+'</span>'+b.name+(lvlOf(p)>1?'<span class="tstar"> Lv'+lvlOf(p)+'</span>':'')+skin+(p.feat?' '+FEAT[p.feat].icon:'')+'</div>';
+  } else if(p&&p.grounds){
+   if(fillSet.includes(i))g+='<div class="tile" onclick="tapGrounds()"><span class="tic">🏰</span>Castle</div>';
+   else g+='<div class="tile empty" onclick="'+(S.founding?('tapPlot('+i+')'):'tapGrounds()')+'"><span class="tic">🏰</span>Castle Grounds</div>';
+  } else if(p&&p.feat){const f=FEAT[p.feat];
+   g+='<div class="tile empty" onclick="tapPlot('+i+')"><span class="tic">'+f.icon+'</span>'+f.name+'</div>';
+  } else g+='<div class="tile empty" onclick="tapPlot('+i+')"><span class="tic">＋</span>Empty Plot</div>';
+ }
+ document.getElementById('grid').innerHTML=g;
+ /* work buttons */
+ let b='';
+ b+=btn('🧭 Explore','doExplore()','1 WP · road, battle, mission',S.wp<1);
+ b+=btn('🎯 Train','openTrain()','1 WP · needs Training Ground',S.wp<1||count('training')<1);
+ b+=btn('⚔️ Attack','openAttack()','2 WP · march on a rival town',S.wp<2);
+ b+=btn('📚 Research','doResearch()','1 WP · needs School'+(S.ironDone?' · Ironworking done':' · '+S.research+' of 3'),S.wp<1||count('school')<1||S.ironDone);
+ b+=btn('⚖️ Justice','doJustice()','1 WP · second-chance program',S.wp<1||S.prisoners<1||count('chapel')<1);
+ b+='<button class="endturn" onclick="endTurn(true)">⏭ END TURN'+(S.wp>0?' ('+S.wp+' WP unspent)':'')+'</button>';
+ document.getElementById('btns').innerHTML=b;
+ /* housekeeping buttons */
+ let h='';
+ h+=hbtn('🎉 Feast','doFeast()','5 G Coin · 10 food · QoL +10, 3 turns',S.gcoin<5||S.food<10);
+ h+=hbtn('📜 Invite Settlers','doInvite()','10 G Coin · a family settles · free bed + full bowls',S.invited||S.gcoin<10);
+ h+=hbtn('🏪 Market','openMarket()',count('market')?('Buy 10 for '+mktBuyCost()+' · Sell 10 for +'+mktSellGain()):'Place a Market first (Lv 3+)',count('market')<1);
+ h+=hbtn('🛒 Store','openStore()','G Coin store · Royal Storehouse: '+Object.values(S.storehouse).reduce((a,c)=>a+c,0)+' held');
+ h+=hbtn('🤝 Diplomacy','openDiplomacy()','Allies: '+S.allies.length+' of 2 · 1 proposal a turn');
+ h+=hbtn('💤 Autopilot','openAutopilot()','Sliders · Sleep up to 6 turns');
+ h+=hbtn('🛡️ Ask Sentinel','openAdvisor()','Free · guidance, never the whole answer');
+ document.getElementById('housebtns').innerHTML=h;
+ renderTicker();
+}
+/* ================= SENTINEL ADVISOR =================
+   Art, Nov 28: a struggling player can ask the bot for help —
+   but the bot may only advise at the MINIMUM level. One small
+   push, one principle, no numbers, no diagnosis readout, no
+   build orders. The player finds the rest themselves. */
+function openAdvisor(){
+ pop('🛡️ Sentinel Grind','I watch your city, ruler. Ask about a trouble and I will give you the smallest push I can. The finding is yours.',[
+  ['Why are my people slow?',function(){advise('slow')}],
+  ['Why are we hungry?',function(){advise('fed')}],
+  ['How do I make them happy?',function(){advise('happy')}],
+  ['Why do I lose battles?',function(){advise('battle')}],
+  ['How do I grow?',function(){advise('grow')}],
+  ['What would you look at first?',function(){advise('next')}],
+  ['Close',closePop]]);
+}
+function advise(topic){
+ let t='';
+ if(topic==='slow'){
+  t='Your people work at the speed of their happiness. If they are slow, something they need is missing.<br><br>Look at your four pillars — really look. One of them is asking for you.';
+ } else if(topic==='fed'){
+  t='Every mouth eats, every turn. What comes in must answer what goes out.<br><br>Count both sides honestly, ruler. The bowls never lie.';
+ } else if(topic==='happy'){
+  t='Happiness is four things averaged together. A city cannot hide a broken quarter behind three strong ones.<br><br>Find the quarter that is broken. You will know it when you look.';
+ } else if(topic==='battle'){
+  t='Your scouts tell you a town\'s strength before you march. Believe them.<br><br>And a wise ruler trains his edge before he tests it.';
+ } else if(topic==='grow'){
+  t='A level is earned three ways at once — the road, the battle, and the roof.<br><br>If one way is finished and the others are not, you already know where to walk.';
+ } else if(topic==='next'){
+  if(S.food<mouths()) t='Begin with the bowls. A hungry city can think of nothing else.';
+  else if(S.sick>0) t='Begin with the sick. Nothing a city builds matters to a man who cannot stand.';
+  else if(S.prisoners>0&&count('chapel')<1) t='Begin with the door. A jail with no way home is just a cage — think about doors.';
+  else if(S.prisoners>0) t='Begin with the ones waiting. Mercy, scheduled, is still mercy.';
+  else if(S.people>=effCap()) t='Begin with the roofs. A kingdom that cannot house cannot grow.';
+  else if(S.crimeHeat>=10) t='Begin with the streets. Fear spreads faster than any thief.';
+  else t='Begin where your people hurt most. You live here, ruler — you already know the street I mean.';
+ }
+ pop('🛡️ Sentinel Grind',t,[['Ask Another',openAdvisor],['Close',closePop]]);
+}
+
+/* ================= POP SYSTEM ================= */
+let POP_AFTER=null;
+function pop(title,body,btns,after){ document.getElementById('popT').innerHTML=title; document.getElementById('popB').innerHTML=body;
+ let h=''; (btns||[['OK',closePop]]).forEach((b,i)=>{h+='<button onclick="popBtn('+i+')">'+b[0]+'</button>'});
+ document.getElementById('popBtns').innerHTML=h; window._popFns=(btns||[['OK',closePop]]).map(b=>b[1]);
+ POP_AFTER=after||null;
+ document.getElementById('pop').style.display='flex'; }
+function popBtn(i){ const f=window._popFns&&window._popFns[i]; closePop(); if(f)f(); }
+function closePop(){ document.getElementById('pop').style.display='none'; const a=POP_AFTER; POP_AFTER=null; if(a)a(); }
+
+/* ================= BUILD / PLOTS ================= */
+function canAfford(c){return S.wood>=(c.wood||0)&&S.stone>=(c.stone||0)}
+function payCost(c){S.wood-=c.wood||0;S.stone-=c.stone||0}
+function costText(c){return (c.wood?c.wood+' wood':'')+(c.wood&&c.stone?' · ':'')+(c.stone?c.stone+' stone':'')}
+function firstEmpty(){for(let i=0;i<plotCount();i++)if(!S.plots[i])return i;return -1}
+function tapGrounds(){ if(S.founding){say('🏠 Found your home on the castle grounds — tap a 🏰 grounds plot at the head of your land.');return}
+ pop('🏰 Castle Grounds','These six plots are the castle\'s own grounds, claimed the day you founded your home. The castle fills <b>4</b> of them now, <b>5 at Level 10</b> and <b>all 6 at Level 20</b>. Nothing else may ever rise here.',[['Understood',closePop]]); }
+function foundHome(i){ const p=S.plots[i]; const f=p&&p.feat?FEAT[p.feat]:null;
+ if(f){ pop('🏠 Not On Resource Land','This plot holds your <b>'+f.icon+' '+f.name+'</b> — resource land is reserved: only a '+BLD[f.bld].name+' may ever rise here. Not even your home.<br><br>Found your home on any plain plot.',[
+  ['Choose Again',closePop]]); return; }
+ placeHome(i);
+}
+function placeHome(i){ if(!S.plots[i])S.plots[i]={}; S.plots[i].id='home'; S.founding=false; sfx('build');
+ say('🏠 Your home stands — and it will never move. Everything else in this kingdom is your choice. Now: take your first turn.'); save(); render(); }
+function tapPlot(i){
+ if(S.founding){ if(S.plots[i]&&S.plots[i].grounds)placeHome(i); else if(S.plots[i]&&S.plots[i].feat)foundHome(i); else pop('🏠 The Castle Grounds','Your home rises on the <b>castle grounds</b> — the six 🏰 plots at the head of your land, reserved for the castle from the day you found it. Tap one of those.',[['Choose Again',closePop]]); return}
+ if(S.plots[i]&&S.plots[i].grounds&&!S.plots[i].id){tapGrounds();return}
+ let fp=S.plots[i]&&S.plots[i].feat?FEAT[S.plots[i].feat]:null;
+ let body='An empty plot of open land. Plots: '+placedCount()+' of '+plotCount()+' used.<br><br>'+(fp?fp.icon+' <b>This plot holds a '+fp.name+'.</b> Build a '+BLD[fp.bld].name+' here and the land gives <b>+3 '+fp.res+' every turn</b>. Nothing else may rise on this land — a resource plot takes only its own building.<br><br>':'');
+ let btns=[];
+ const pfMenu=S.plots[i]&&S.plots[i].feat;
+ Object.keys(S.storehouse).forEach(id=>{ if(S.storehouse[id]>0){ if(SINGLETONS.includes(id)&&count(id)>=1)return; if(pfMenu&&NEEDFEAT[id]!==pfMenu)return; const b=BLD[id];
+   if(b.minLevel&&S.level<b.minLevel){ btns.push(['📦 '+b.name+' (Storehouse) — needs Lv '+b.minLevel,function(){pop('Too Soon','The '+b.name+' sits in your Royal Storehouse, but it cannot be placed before Level '+b.minLevel+'.',[['OK',closePop]])}]); }
+   else if(!featOK(i,id)){ const f=FEAT[NEEDFEAT[id]];
+    btns.push(['🔒 '+b.name+' (Storehouse) — needs a '+f.icon+' '+f.name+' tile',function(){pop('The Land Must Provide','Even from the Royal Storehouse, a <b>'+b.name+'</b> can only be placed on a <b>'+f.icon+' '+f.name+'</b>.',[['Understood',closePop]])}]); }
+   else btns.push(['📦 Place '+b.name+' (Storehouse ×'+S.storehouse[id]+') — FREE',function(){placeFromStorehouse(i,id)}]);
+ }});
+ BUILDABLE.forEach(id=>{ const b=BLD[id];
+  if(SINGLETONS.includes(id)&&count(id)>=1){ btns.push(['✓ '+b.name+' — built · one per kingdom (tap it to upgrade)',function(){closePop()}]); return; }
+  if(pfMenu&&NEEDFEAT[id]!==pfMenu)return;
+  if(b.minLevel&&S.level<b.minLevel)return;
+  if(!featOK(i,id)){ const f=FEAT[NEEDFEAT[id]];
+   btns.push(['🔒 '+b.name+' — needs a '+f.icon+' '+f.name+' tile',function(){pop('The Land Must Provide','A <b>'+b.name+'</b> can only rise on a <b>'+f.icon+' '+f.name+'</b> — the land must provide what the building gathers. Everything else in your kingdom builds on any plot you like.',[['Understood',closePop]])}]);
+  } else btns.push(['🔨 Build '+b.name+' — '+costText(b.cost)+' · 1 WP'+(NEEDFEAT[id]?' · on its own land (+3)':''),function(){buildBuilding(i,id)}]);
+ });
+ btns.push(['Cancel',closePop]);
+ pop('Empty Plot',body+'Building with supplies costs <b>1 Work Point</b>. Placing from the Storehouse is <b>free housekeeping</b>.',btns);
+}
+function buildBuilding(i,id){ const b=BLD[id];
+ if(SINGLETONS.includes(id)&&count(id)>=1){pop('One Per Kingdom','Your kingdom already has a <b>'+b.name+'</b> — one serves the whole kingdom. To make it stronger, tap it and <b>upgrade</b> it.',[['Understood',closePop]]);return}
+ const pfB=S.plots[i]&&S.plots[i].feat; if(pfB&&NEEDFEAT[id]!==pfB){pop('Reserved Land','This '+FEAT[pfB].icon+' '+FEAT[pfB].name+' is reserved for a '+BLD[FEAT[pfB].bld].name+' — nothing else may rise on resource land.',[['Understood',closePop]]);return}
+ if(!featOK(i,id)){const f=FEAT[NEEDFEAT[id]];pop('The Land Must Provide','A <b>'+b.name+'</b> can only rise on a <b>'+f.icon+' '+f.name+'</b>.',[['Understood',closePop]]);return}
+ if(S.wp<1){pop('No Work Points','You are out of Work Points this turn. End the turn to refresh them.',[['OK',closePop]]);return}
+ if(!canAfford(b.cost)){say('Not enough supplies to build the '+b.name+' — you need '+costText(b.cost)+'.');return}
+ payCost(b.cost); S.wp--; const of1=S.plots[i]&&S.plots[i].feat; S.plots[i]={id:id}; if(of1)S.plots[i].feat=of1; sfx('build');
+ say('🔨 Your builder raised a <b>'+b.name+'</b>. '+b.desc); save(); render();
+}
+function placeFromStorehouse(i,id){ if(!S.storehouse[id])return;
+ if(SINGLETONS.includes(id)&&count(id)>=1){say('Your kingdom already has a '+BLD[id].name+' — one per kingdom.');return}
+ if(S.plots[i]&&S.plots[i].grounds){say('The castle grounds are reserved for the castle.');return}
+ const pfP=S.plots[i]&&S.plots[i].feat; if(pfP&&NEEDFEAT[id]!==pfP){say('Reserved land — only a '+BLD[FEAT[pfP].bld].name+' may stand on a '+FEAT[pfP].name+'.');return}
+ if(!featOK(i,id)){const f=FEAT[NEEDFEAT[id]];say('A '+BLD[id].name+' can only stand on its own land — '+f.icon+' '+f.name+'.');return} S.storehouse[id]--; if(S.storehouse[id]<=0)delete S.storehouse[id];
+ const of2=S.plots[i]&&S.plots[i].feat; S.plots[i]={id:id}; if(of2)S.plots[i].feat=of2; sfx('build'); say('📦 Placed the <b>'+BLD[id].name+'</b> from your Royal Storehouse — free housekeeping, no Work Point spent.'); save(); render(); }
+function tapBuilding(i){ const p=S.plots[i]; if(!p)return; const b=BLD[p.id]; if(!b)return;
+ let extra='';
+ if(p.id==='chapel'&&S.cosmetics.cathedral)extra='<br>✨ <b>Cathedral Look</b> — a premium skin from the web store. Pure beauty; the blessing is the same.';
+ if(p.id==='home')extra+='<br><br>🏠 Your home — founded by your own hand at the start, and it <b>cannot be moved</b>. Everything else in this kingdom was your choice too.';
+ if(p.id==='market')extra+='<br><br>The Market is open — use the Market button below.';
+ if(p.feat){const f=FEAT[p.feat];extra+='<br><br>'+f.icon+' This building stands on a <b>'+f.name+'</b>.'+(f.bld===p.id?' The land blesses it: <b>+3 '+f.res+' every turn</b>.':' A '+BLD[f.bld].name+' here would draw +3 '+f.res+' from the land.')}
+ let btns=[['Close',closePop]];
+ /* Building LEVELS (Art, Nov 28): every building climbs to Lv 5 in
+    this era. Upgrade = full base price + 1 WP. Effects scale by
+    level — the farm DOUBLES, mills and coverage multiply. */
+ const lv=lvlOf(p);
+ if(p.id!=='home')extra+='<br><br>🏗️ <b>Level '+lv+' of '+lvlCap()+'</b>'+effectLine(p);
+ if(p.id!=='home'&&lv<lvlCap()&&S.level>=2){ const c=b.cost;
+  btns.unshift(['⬆️ Upgrade to Lv '+(lv+1)+' — '+costText(c)+' · 1 WP ('+gainLine(p)+')',function(){upgradeBuilding(i)}]); }
+ pop(b.icon+' '+b.name,b.desc+extra+'<br><br>Plots used: '+placedCount()+' of '+plotCount()+'.',btns);
+}
+function mktBuyCost(){return Math.max(1,3-Math.max(0,bldLv('market')-1))}
+function mktSellGain(){return 2+Math.max(0,bldLv('market')-1)}
+function effectLine(p){ const b=BLD[p.id],lv=lvlOf(p); if(!b)return '';
+ if(b.out){const k=Object.keys(b.out)[0];return ' — making <b>'+prodOne(p)+' '+k+'</b> a turn.'}
+ if(p.id==='cottage')return ' — housing <b>'+(5*lv)+'</b>.';
+ if(p.id==='apartment')return ' — housing <b>'+(10*lv)+'</b>.';
+ if(p.id==='barracks')return ' — <b>'+(5*lv)+'</b> warrior beds.';
+ if(p.id==='jail')return ' — holding room for <b>'+(3*lv)+'</b>.';
+ if(p.id==='warehouse')return ' — your stores hold <b>'+storeCap()+'</b> of each.';
+ if(p.id==='market')return ' — buy 10 for <b>'+mktBuyCost()+'</b> G Coin · sell 10 for <b>+'+mktSellGain()+'</b>.';
+ if(p.id==='school')return lv>1?' — production <b>+'+(5*(lv-1))+'%</b>.':'';
+ if(p.id==='training')return lv>1?' — training costs <b>'+(2*(lv-1))+' less</b> of each resource (min 1).':'';
+ if(b.qol||b.safe||b.health){let parts=[];if(b.qol)parts.push('QoL '+(b.qol*lv));if(b.safe)parts.push('Safe '+(b.safe*lv));if(b.health)parts.push('Health '+(b.health*lv));return ' — covering <b>'+parts.join(' · ')+'</b>.'}
+ return ''; }
+function gainLine(p){ const lv=lvlOf(p); switch(p.id){
+ case 'farm':return 'harvest doubles → '+(8*Math.pow(2,lv)); case 'sawmill':return 'output → '+(6*(lv+1)); case 'mason':return 'output → '+(6*(lv+1));
+ case 'cottage':return '+5 beds → '+(5*(lv+1)); case 'apartment':return '+10 beds → '+(10*(lv+1));
+ case 'barracks':return '+5 warrior beds → '+(5*(lv+1)); case 'jail':return 'holds → '+(3*(lv+1));
+ case 'warehouse':return 'stores → '+(100*Math.pow(2,lv)); case 'market':return 'better rates';
+ case 'school':return '+5% production'; case 'training':return 'training 2 cheaper of each';
+ default:return 'coverage ×'+(lv+1); } }
+function upgradeBuilding(i){ const p=S.plots[i]; const b=BLD[p.id];
+ if(lvlOf(p)>=lvlCap()){pop('Fully Raised','The '+b.name+' stands at Level '+lvlCap()+' — the highest this era allows.',[['OK',closePop]]);return}
+ if(S.wp<1){pop('No Work Points','Out of Work Points this turn.',[['OK',closePop]]);return}
+ if(!canAfford(b.cost)){say('Not enough supplies for the upgrade — you need '+costText(b.cost)+'.');return}
+ payCost(b.cost); S.wp--; const gl=gainLine(p); p.lv=lvlOf(p)+1; sfx('build'); say('⬆️ The <b>'+b.name+'</b> rises to <b>Level '+p.lv+'</b> — '+gl+'.'); save(); render(); }
+
+/* ================= TRAIN ================= */
+function openTrain(){
+ if(blockFounding())return;
+ if(count('training')<1){pop('No Training Ground','Build a Training Ground first — your people need a place to drill.',[['OK',closePop]]);return}
+ const db=(S.drill||1)>=5
+  ? ['🪖 Army Drill — MASTER level 5 · every soldier fights as five',function(){pop('🪖 Master Drill','Your army is drilled to the highest standard. Eight of your veterans would rout twenty-five raw recruits — numbers alone never won a war.',[['Close',closePop]])}]
+  : ['🪖 Drill the Army — Lv '+(S.drill||1)+' → '+((S.drill||1)+1)+' · '+S.drillCost+' of each',function(){trainOne('drill')}];
+ const sb=(S.scout||1)>=10
+  ? ['🕵️ Scouts — MASTER level 10 · reports give or take ±1',function(){pop('🕵️ Master Scouts','Your scouts are the finest eyes in the land. Their reports are off by a single point — as sharp as eyes can be.',[['Close',closePop]])}]
+  : ['🕵️ Train Scout — Lv '+(S.scout||1)+' → '+((S.scout||1)+1)+' · report ±'+scoutErr()+' → ±'+Math.max(1,10-((S.scout||1)+1))+' · '+S.scoutCost+' of each',function(){trainOne('scout')}];
+ pop('🎯 Train','Training is a choice — each point trains <b>one</b>, never both. The cost doubles with every point bought on that path.<br><br>🕵️ Your scouts are level <b>'+(S.scout||1)+'</b> of 10 — their strength reports give or take <b>±'+scoutErr()+'</b>.<br>⚔️ Soldiers: <b>'+S.warrior+' of '+warriorCap()+'</b> under arms · citizens at home: <b>'+(S.people-S.warrior)+'</b> — five keep the hearth and do not march.<br>🪖 Army strength: <b>'+armyStr()+'</b> — '+S.warrior+' soldiers × drill level '+(S.drill||1)+'. A drilled few beat an undrilled many.',[
+  ['⚔️ Train Warrior — '+trainCostOf(S.warCost)+' of each (food · wood · stone)',function(){trainOne('warrior')}],
+  ['👑 Train Leader — '+trainCostOf(S.leadCost)+' of each (food · wood · stone)',function(){trainOne('leader')}],
+  db,
+  sb,
+  ['Cancel',closePop]]);
+}
+function trainOne(which){ const c=which==='warrior'?S.warCost:(which==='scout'?S.scoutCost:(which==='drill'?S.drillCost:S.leadCost));
+ if(S.wp<1){pop('No Work Points','Out of Work Points this turn.',[['OK',closePop]]);return}
+ if(which==='warrior'&&(S.people-S.warrior)<6){pop('🏠 The Hearth Is Kept','Five of your people keep the hearth and do not march — a soldier is trained only from the citizens beyond them. Grow your kingdom — births, the road, rescues, or 📜 <b>Invite Settlers</b> — and another can take the sword.',[['OK',closePop]]);return}
+ if(which==='warrior'&&S.warrior>=warriorCap()){pop('⚔️ No Beds for Warriors','Every warrior bed is taken — your home\'s guard room and your barracks together hold <b>'+warriorCap()+'</b>. Build a ⚔️ <b>Barracks</b> to house five more.',[['OK',closePop]]);return}
+ const eff=trainCostOf(c);
+ if(S.food<eff||S.wood<eff||S.stone<eff){say('Not enough supplies to train — each point costs '+eff+' of food, wood and stone.');return}
+ S.food-=eff;S.wood-=eff;S.stone-=eff;S.wp--;
+ if(which==='warrior'){S.warrior++;S.warCost*=2;say('⚔️ One of your citizens takes the sword — <b>a soldier for life</b>. Soldiers: <b>'+S.warrior+'</b> · citizens at home: <b>'+(S.people-S.warrior)+'</b>.')}
+ else if(which==='scout'){S.scout=(S.scout||1)+1;S.scoutCost*=2;say('🕵️ Your scouts reach level <b>'+S.scout+'</b> — their reports now give or take <b>±'+scoutErr()+'</b>. Sharper eyes, ruler.')}
+ else if(which==='drill'){S.drill=(S.drill||1)+1;S.drillCost*=2;say('🪖 The army drills to level <b>'+S.drill+'</b> — every soldier now fights as <b>'+S.drill+'</b>. Army strength: <b>'+armyStr()+'</b>. Numbers alone never won a war.')}
+ else {S.leader++;S.leadCost*=2;say('👑 Leader Strength is now <b>'+S.leader+'</b> — the road fears you a little more.')}
+ sfx('clank'); save(); render();
+}
+
+/* ================= BATTLES ================= */
+let FIGHT_CB=null,FIGHT_TIMER=null,BATTLE_FOE=null;
+function fightVideo(cb){ FIGHT_CB=cb; const f=document.getElementById('fight'),v=document.getElementById('fightVid');
+ f.style.display='flex'; v.src='fight.mp4';
+ const done=()=>{ if(!FIGHT_CB)return; const c=FIGHT_CB; FIGHT_CB=null; clearTimeout(FIGHT_TIMER);
+   try{v.pause()}catch(e){} f.style.display='none'; c(); };
+ window._fightDone=done;
+ FIGHT_TIMER=setTimeout(done,7000);
+ v.onerror=done;
+ const p=v.play(); if(p&&p.catch)p.catch(function(){});
+}
+function fightSkip(){ if(window._fightDone)window._fightDone(); }
+function ransack(){ ['wood','stone','food'].forEach(r=>{S[r]-=Math.floor(S[r]*0.2)}); }
+function battleWin(kind){ S.wins++; const gc=3+Math.floor(Math.random()*4);
+ const w=6+Math.floor(Math.random()*9), stn=4+Math.floor(Math.random()*7), f=6+Math.floor(Math.random()*9);
+ S.gcoin+=gc; S.wood+=w; S.stone+=stn; S.food+=f; clampStores();
+ const pts=addPoints(5); sfx('horn');
+ let capLine=''; if(BATTLE_FOE){ const rolled=Math.min(3,1+Math.floor(Math.max(0,BATTLE_FOE.margin)/10)); const room=Math.max(0,jailCap()-(S.prisoners+S.reforming.length)); const took=Math.min(rolled,room);
+  if(took>0){ S.prisoners+=took; S.captives=(S.captives||0)+took; S.captiveFrom=BATTLE_FOE.id; capLine='<br><br>👥 <b>'+took+' of their folk were captured</b> and brought to your jail — the Chapel\'s second chance awaits them.'; }
+  else capLine='<br><br>👥 Their folk scattered home — your jail has no room to hold captives, and you will not hold people you cannot house.'; BATTLE_FOE=null; }
+ pop('⚔️ Victory!','Your leader bested the town. The spoils come home: <b>+'+w+' wood, +'+stn+' stone, +'+f+' food, +'+gc+' G Coin</b>.'+(pts?' (+'+pts+' reward points)':'')+capLine+'<br><br>Battles won this level: '+Math.min(S.wins,winNeed())+' of '+winNeed()+'.',[['Bring Them Home',function(){save();render();checkLevel()}]]);
+}
+function battleLose(enemy){ ransack(); sfx('low'); BATTLE_FOE=null; const casN=casualties((enemy||0)-S.leader);
+ pop('⚔️ Defeat','Their strength was greater this day. Your people limp home — and the winners ransacked <b>20% of your stores</b>. Your level and your leader\'s strength are untouched.'+(casN>0?'<br><br>⚔️ Your army suffered <b>'+casN+' casualties</b> — they were carried home to their families. Soldiers left: <b>'+S.warrior+'</b>.':'')+'<br><br>Train, and return.',[['Head Home',function(){save();render()}]]);
+}
+function resolveBattle(enemy){ fightVideo(function(){ if(S.leader>=enemy)battleWin(); else battleLose(enemy); }); }
+
+/* ================= EXPLORE & MISSIONS ================= */
+function doExplore(){
+ if(blockFounding())return;
+ if(S.wp<1)return; S.wp--; S.explores=(S.explores||0)+1;
+ /* Land discoveries are retired (Art, Nov 28): the fixed map
+    carries its resource tiles from the start — two of each, the
+    player's choice which one hosts the building. */
+ if((S.taken||0)>0){ pop('🕊️ Your People Are Held','Word on the road: <b>'+S.taken+' of your people</b> are held in the Warlord\'s camp — your scouts have found the way in. This explore can become the rescue: the camp fights at the Warlord\'s strength, and a defeat costs like any other.',[
+    ['⚔️ March to Free Them',function(){doRescue()}],
+    ['🚶 Walk On (explore normally)',function(){closePop();exploreRoll()}]]); return; }
+ exploreRoll();
+}
+function exploreRoll(){
+ const roll=Math.random();
+ if(roll<0.40&&S.wins<winNeed()){ const e=S.level+[-1,0,1][Math.floor(Math.random()*3)];
+   save(); render();
+   pop('🕵️ Scouts Report','Your scouts slip back from a rival town. Its strength, as near as level-'+(S.scout||1)+' eyes can tell: <b>between '+srLo(e)+' and '+srHi(e)+'</b> — give or take '+scoutErr()+'.<br><br>Your leader\'s strength is <b>'+S.leader+'</b>. March, or come home empty-handed: the road is already spent either way.',[
+    ['⚔️ March to Battle',function(){resolveBattle(e)}],
+    ['🏳️ Withdraw',function(){say('🧭 Your leader heeded the scouts and came home. No spoils — and no graves.');save();render();checkLevel()}]]);
+   return; }
+ if(roll>=0.40&&roll<0.60){ offerMission(genMission(),false); save(); render(); return; }
+ if(roll>=0.60&&roll<0.80){ if(S.people+3<=effCap()){ S.people+=3; sfx('chime');
+    pop('🧭 Workers Found','Three workers on the road heard of your kingdom and joined it. <b>People: '+S.people+'</b> — remember, every new mouth eats 1 food a turn.',[['Welcome Them',function(){save();render()}]]); }
+  else pop('🧭 Workers Found','Three workers would join you — but there is <b>no room</b>. Build a Cottage, then send your leader out again.',[['OK',function(){save();render()}]]);
+  save(); render(); return; }
+ const w=8+Math.floor(Math.random()*13), stn=6+Math.floor(Math.random()*10), f=10+Math.floor(Math.random()*11);
+ S.wood+=w;S.stone+=stn;S.food+=f; clampStores(); sfx('coin');
+ pop('🧭 Supplies Found','Your leader\'s party uncovered an abandoned store: <b>+'+w+' wood, +'+stn+' stone, +'+f+' food</b>.',[['Haul It Home',function(){save();render();checkLevel()}]]);
+ save(); render();
+}
+function doRescue(){ const w=S.ai.find(x=>x.id==='warlord'); const e=w?w.str+w.bonus:10;
+ fightVideo(function(){ if(S.leader>=e){ const freed=S.taken||0; S.taken=0; S.people+=freed; const pts=addPoints(10); sfx('horn');
+   pop('🕊️ Brought Home','Your leader stormed the Warlord\'s camp and brought your people home — <b>'+freed+' soul'+(freed===1?'':'s')+' returned</b>, to beds and bowls that waited for them.'+(pts?'<br><br>+'+pts+' reward points.':''),[['Home Again',function(){save();render()}]]); }
+  else battleLose(e); }); }
+function offerMission(m,fromPetition){
+ S.pendingMission=m;
+ pop('🤝 Someone Needs Help','Your leader finds <b>'+m.who+'</b> '+m.place+'.<br><br>'+m.trouble+'<br><br>Help them? Kindness can bless a kingdom — or wear a thief\'s face.',[
+  ['🤲 Help Them',function(){resolveMission(m)}],
+  ['🚶 Walk Away',function(){S.pendingMission=null;say('You walked on. The road forgets nothing — and neither does heaven.');save();render()}]]);
+}
+function applyOutcome(o){ let notes=[];
+ if(o.ppl){const add=Math.min(o.ppl,effCap()-S.people); if(add>0){S.people+=add;notes.push('+'+add+' people joined')} else {S.food+=10;notes.push('no room — they left +10 food instead')}}
+ if(o.food)S.food=Math.max(0,S.food+o.food);
+ if(o.wood)S.wood=Math.max(0,S.wood+o.wood);
+ if(o.stone)S.stone=Math.max(0,S.stone+o.stone);
+ if(o.gc){S.gcoin=Math.max(0,S.gcoin+o.gc); if(o.gc>0)sfx('coin')}
+ if(o.hap&&o.hap>0){S.feast=Math.max(S.feast,3);notes.push('spirits lifted (QoL +10 for 3 turns)')}
+ if(o.hap&&o.hap<0){S.crimeHeat=Math.min(30,S.crimeHeat+10);notes.push('unrest spreads (Safe suffers)')}
+ if(o.war)S.warrior=Math.max(1,S.warrior+o.war);
+ clampStores();
+ return notes;
+}
+function resolveMission(m){ S.pendingMission=null;
+ if(m.good){ const notes=applyOutcome(m.out); const pts=addPoints(10);
+  pop('🤝 Mercy Rewarded',m.outText+(notes.length?'<br><br>'+notes.join(' · '):'')+(pts?'<br><br>+'+pts+' reward points.':''),[['Amen',function(){save();render()}]]);
+ } else if(Math.random()<0.5){ const e=S.level;
+  pop('🗡️ A Trap!','It was an ambush all along — a fight at strength '+e+'!',[['Fight!',function(){fightVideo(function(){ if(S.leader>=e){S.gcoin+=4;pop('⚔️ Trap Broken','Your leader scattered the ambushers and took <b>+4 G Coin</b> from their camp.',[['Head Home',function(){save();render()}]])} else {ransack();pop('⚔️ Ambushed','The trap closed. The thieves ransacked <b>20% of your stores</b> and vanished.',[['Head Home',function(){save();render()}]])} }) }]]);
+ } else { const notes=applyOutcome(m.out); sfx('low');
+  pop('🤝 Mercy Betrayed',m.outText+(notes.length?'<br><br>'+notes.join(' · '):''),[['Head Home',function(){save();render()}] ]); }
+}
+
+/* ================= ATTACK ================= */
+function openAttack(){
+ if(blockFounding())return;
+ if(S.wp<2){pop('Not Enough Work Points','War is a bigger commitment — Attack costs <b>2 Work Points</b>.',[['OK',closePop]]);return}
+ let btns=S.ai.map((a,i)=>{const d=AI_DEFS.find(x=>x.id===a.id); const e=a.str+a.bonus;
+  return [d.icon+' Attack '+d.name+' — scouts say between '+srLo(e)+' and '+srHi(e),function(){doAttack(i)}]});
+ btns.push(['Cancel',closePop]);
+ pop('⚔️ March to War','Your leader\'s strength is <b>'+S.leader+'</b>. Your scouts (level '+(S.scout||1)+') report each town\'s strength give or take <b>±'+scoutErr()+'</b> — the truth lives inside the range they give. Victory brings spoils and counts toward your wins; defeat costs 20% of your stores — and your army may suffer casualties. Your level is never at risk.',btns);
+}
+function doAttack(i){ const a=S.ai[i]; const d=AI_DEFS.find(x=>x.id===a.id); const e=a.str+a.bonus;
+ S.wp-=2; say('⚔️ Your army marches on '+d.name+' — the scouts said between '+srLo(e)+' and '+srHi(e)+'…'); save(); render();
+ BATTLE_FOE={id:a.id,margin:S.leader-e};
+ fightVideo(function(){ if(S.leader>=e){ tick('⚔️ You ransacked '+d.name+' — the world takes note.'); battleWin(); }
+  else { tick('⚔️ '+d.name+' threw back your attack.'); battleLose(e); } });
+}
+
+/* ================= RESEARCH & JUSTICE ================= */
+function doResearch(){
+ if(blockFounding())return;
+ if(S.wp<1||count('school')<1||S.ironDone)return; S.wp--; S.research++;
+ if(S.research>=3){ S.ironDone=true; sfx('chime');
+  pop('📚 Ironworking!','Your scholars cracked it: <b>all production +10%, forever</b>. (Phase 1 carries this one tech — the full tech tree comes with the eras.)',[['Onward',function(){save();render()}]]); }
+ else { say('📚 Research progresses: <b>'+S.research+' of 3</b> toward Ironworking.'); sfx('chime'); }
+ save(); render();
+}
+function doJustice(){
+ if(blockFounding())return;
+ if(S.wp<1)return;
+ if(count('chapel')<1){pop('No Chapel','The second-chance program needs a Chapel — mercy needs a house.',[['OK',closePop]]);return}
+ if(S.prisoners<1){pop('No Prisoners','Your jail is empty. Catch a thief first (Watch + Courthouse + Jail, and a neglected city breeds crime).',[['OK',closePop]]);return}
+ S.wp--; S.prisoners--; S.reforming.push(2); sfx('chime');
+ say('⚖️ One prisoner entered the <b>second-chance program</b>. In 2 turns, if there is room, he comes home a citizen.');
+ save(); render();
+}
+
+/* ================= FEAST & MARKET (housekeeping) ================= */
+function doInvite(){ if(blockFounding())return;
+ if(S.invited){say('📜 Your heralds are already out this turn — one proclamation a turn.');return}
+ if(S.people>=effCap()){pop('📜 No Beds to Offer','Every bed in your kingdom is taken. A family will not come to sleep in the street — build or upgrade a 🏡 Cottage, or raise an Apartment.',[['OK',closePop]]);return}
+ if(S.food<mouths()){pop('📜 The Bowls Are Empty','Settlers eat at your table from the first night. Fill your stores first — a hungry kingdom cannot call new mouths home.',[['OK',closePop]]);return}
+ if(S.gcoin<10){say('📜 An invitation rides on gifts — you need <b>10 G Coin</b>. Earn coin on missions, the road, and the Market.');return}
+ S.gcoin-=10; S.invited=true; const add=Math.min(2,effCap()-S.people); S.people+=add; sfx('chime');
+ say('📜 A family answered your call and settled in. <b>People: '+S.people+'</b> — every new mouth eats 1 food a turn.'); save(); render(); }
+function doFeast(){
+ if(S.gcoin<5||S.food<10)return; S.gcoin-=5; S.food-=10; S.feast=3; sfx('feast');
+ say('🎉 The feast is laid! Quality of Life <b>+10 for 3 turns</b> — a festival lifts the whole city.');
+ save(); render();
+}
+function openMarket(){
+ if(count('market')<1){pop('No Market','The Market opens once you place a Market building — Level 3 and up.',[['OK',closePop]]);return}
+ pop('🏪 Market','Trade with G Coin. Your Market (Lv '+bldLv('market')+') sets the rates — a village market, not a casino.',[
+  ['Buy 10 Wood — '+mktBuyCost()+' G Coin',function(){mktBuy('wood')}],['Buy 10 Stone — '+mktBuyCost()+' G Coin',function(){mktBuy('stone')}],['Buy 10 Food — '+mktBuyCost()+' G Coin',function(){mktBuy('food')}],
+  ['Sell 10 Wood — +'+mktSellGain()+' G Coin',function(){mktSell('wood')}],['Sell 10 Stone — +'+mktSellGain()+' G Coin',function(){mktSell('stone')}],['Sell 10 Food — +'+mktSellGain()+' G Coin',function(){mktSell('food')}],
+  ['Close',closePop]]);
+}
+function mktBuy(r){ const c=mktBuyCost(); if(S.gcoin<c){say('Not enough G Coin to buy.');return} S.gcoin-=c; S[r]+=10; clampStores(); S.traded=true; sfx('coin'); say('🏪 Bought 10 '+r+' for '+c+' G Coin.'); save(); render(); }
+function mktSell(r){ if(S[r]<10){say('You need at least 10 '+r+' to sell.');return} S[r]-=10; S.gcoin+=mktSellGain(); S.traded=true; sfx('coin'); say('🏪 Sold 10 '+r+' for '+mktSellGain()+' G Coin.'); save(); render(); }
+
+/* ================= LEVEL UP ================= */
+function checkLevel(){
+ if(S.level<66&&S.wins>=winNeed()&&(S.explores||0)>=20){
+  S.level++; S.wins=0; S.explores=0; S.almostShown=false;
+  const pts=addPoints(10); sfx('horn');
+  pop('LEVEL UP! 🏆','Your kingdom grows — <b>Level '+S.level+'</b>!'+((S.level===10||S.level===20)?'<br><br>🏰 <b>Your castle grows</b> — it now fills '+(S.level===10?5:6)+' of its grounds.':'')+(pts?'<br><br>+'+pts+' reward points.':'')+'<br><br>Win '+winNeed()+' battles here to climb again.',[['Rule On',function(){save();render()}]]);
+  return true;
+ }
+ if(S.wins>=winNeed()&&(S.explores||0)<20&&!S.almostShown){ S.almostShown=true;
+  pop('Almost There…','You have the <b>wins</b> — but a level is earned on the road too. Explore <b>'+(20-(S.explores||0))+' more times</b> and the level is yours. Battles rest until the road work is done.',[['Back to the Road',function(){save();render()}]]);
+ }
+ return false;
+}
+
+/* ================= STORE ================= */
+/* G2G store (web build): looks are paid in real G2G on Base.
+   STORE_WALLET is the dedicated store wallet — Mr. Grind creates
+   it and holds its keys; no key ever touches this page. A purchase
+   = the player sends G2G to STORE_WALLET from their own wallet,
+   pastes the transaction hash, and the page verifies the transfer
+   on-chain (Base RPC receipt) before delivering the look. Empty wallet
+   = the store is not open yet. Prices are dollar-anchored drafts. */
+const STORE_WALLET='0xe38030c5fa0B2D37E919C54D2DEbAA3cb90fea4F';
+const G2G_TOKEN='0x578ec5f37e0e459dec94805bf7b122e931eb34e4';
+const G2G_ITEMS={cathedral:{name:'Cathedral Look',usd:5}};
+async function g2gPrice(){ try{ const r=await fetch('https://api.dexscreener.com/latest/dex/tokens/'+G2G_TOKEN); const j=await r.json();
+ const ps=(j.pairs||[]).filter(p=>p.chainId==='base'); if(!ps.length)return 0;
+ ps.sort((a,b)=>(b.liquidity?b.liquidity.usd:0)-(a.liquidity?a.liquidity.usd:0)); return parseFloat(ps[0].priceUsd)||0; }catch(e){ return 0 } }
+async function verifyG2G(hash,minAmt){ /* verify straight from Base RPC:
+   read the tx receipt, sum the G2G Transfer logs addressed to the
+   store wallet. No middleman API, nothing to fool but the chain. */
+ const TRANSFER_TOPIC='0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+ const endpoints=['https://base-rpc.publicnode.com','https://base-pokt.nodies.app'];
+ for(const ep of endpoints){ try{ const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getTransactionReceipt',params:[hash]})});
+  const j=await r.json(); const rec=j&&j.result; if(!rec)continue; if(rec.status!=='0x1')return {ok:false,found:0};
+  let found=0; (rec.logs||[]).forEach(lg=>{ if((lg.address||'').toLowerCase()===G2G_TOKEN&&(lg.topics||[])[0]===TRANSFER_TOPIC&&lg.topics[2]){
+   const to=('0x'+lg.topics[2].slice(26)).toLowerCase(); if(to===STORE_WALLET.toLowerCase())found+=parseInt(lg.data,16)/1e18; } });
+  return {ok:found>=minAmt,found:found}; }catch(e){} }
+ return {ok:false,found:0}; }
+function buyG2G(key){ const it=G2G_ITEMS[key]; if(!it)return;
+ if(!STORE_WALLET){ pop('💚 G2G Store','The store wallet is being set up — purchases open the moment Mr. Grind posts it. The look is worth the wait.',[['Close',closePop]]); return; }
+ if(S.cosmetics[key]){ pop('💚 Already Yours','You already own the <b>'+it.name+'</b> — it is on your kingdom to stay.',[['Close',closePop]]); return; }
+ pop('💚 '+it.name,'Checking the live G2G price…',[['Close',closePop]]);
+ g2gPrice().then(pr=>{ if(!pr){ pop('💚 '+it.name,'The live price could not be read just now — try again in a minute.',[['Close',closePop]]); return; }
+  const amt=Math.ceil(it.usd/pr);
+  const body='Price: <b>$'+it.usd+'</b> ≈ <b>'+amt.toLocaleString()+' G2G</b> at the live price.<br><br>'+
+   '1️⃣ Send <b>'+amt.toLocaleString()+' G2G</b> (or more) on <b>Base</b> from your own wallet to the store wallet:<br><b style="word-break:break-all">'+STORE_WALLET+'</b><br><br>'+
+   '2️⃣ Copy the transaction hash and paste it here:<br><input id="txhash" style="width:100%;padding:10px;border-radius:8px;border:1px solid #00ff41;background:#0a0a0a;color:#fff;font-size:13px" placeholder="0x… transaction hash"><br><br>'+
+   'Your look is delivered the moment the chain confirms your send. <b>Never</b> send a seed phrase or private key — only the public transaction hash.';
+  pop('💚 '+it.name,body,[['✅ Verify My Send',function(){checkG2G(key,amt)}],['Cancel',closePop]]); });
+}
+function checkG2G(key,amt){ const el=document.getElementById('txhash'); const h=(el?el.value:'').trim();
+ if(!/^0x[0-9a-fA-F]{64}$/.test(h)){ say('💚 That does not look like a transaction hash — it starts 0x and runs 64 characters.'); return; }
+ S.usedTx=S.usedTx||{}; if(S.usedTx[h]){ say('💚 That send was already redeemed. One send, one look.'); return; }
+ say('💚 Checking the chain for your send…');
+ verifyG2G(h,amt).then(res=>{ if(res.ok){ S.usedTx[h]=key; S.cosmetics[key]=true; sfx('coin'); save(); render();
+   pop('💚 Delivered!','The chain confirms <b>'+Math.floor(res.found).toLocaleString()+' G2G</b> reached the store wallet. Your <b>'+G2G_ITEMS[key].name+'</b> is on your kingdom — pure beauty, yours to stay.',[['Rule On',closePop]]); }
+  else say('💚 The chain does not show '+amt.toLocaleString()+' G2G reaching the store wallet in that transaction yet. If you just sent it, give it a minute and verify again.'); });
+}
+let STORE_TAB='gc';
+function openStore(){
+ if(blockFounding())return; STORE_TAB='gc'; renderStore(); }
+function renderStore(){
+ let body='<div class="tabrow"><button class="tabbtn'+(STORE_TAB==='gc'?' on':'')+'" onclick="STORE_TAB=\'gc\';renderStore()">🪙 G Coin Store</button><button class="tabbtn'+(STORE_TAB==='g2g'?' on':'')+'" onclick="STORE_TAB=\'g2g\';renderStore()">💚 G2G Store</button></div>';
+ if(STORE_TAB==='gc'){
+  body+='<div style="font-size:13px;color:#ccc">You hold <b style="color:#ffd94d">'+S.gcoin+' G Coin</b>. Crates land in your stores at once; buildings go to the <b>Royal Storehouse</b> — place them free from any empty plot.</div>';
+  body+='<div class="secttl">📦 SUPPLY CRATES (G Coin only — always)</div>';
+  body+=storeItem('📦 Small Crate','60 each of wood, stone, food','25 G Coin','buyCrate(0)',S.gcoin<25);
+  body+=storeItem('📦 Trader\'s Crate','350 each of wood, stone, food','120 G Coin','buyCrate(1)',S.gcoin<120);
+  body+=storeItem('📦 Royal Crate','800 each of wood, stone, food','250 G Coin','buyCrate(2)',S.gcoin<250);
+  body+='<div class="secttl">🏗️ BUILDINGS → ROYAL STOREHOUSE</div>';
+  BUILDABLE.forEach(id=>{const b=BLD[id];const held=S.storehouse[id]||0;
+   body+=storeItem(b.icon+' '+b.name,b.desc+(b.minLevel?' · place at Lv '+b.minLevel:'')+(held?' · held ×'+held:''),b.gc+' G Coin','buyBuilding(\''+id+'\')',S.gcoin<b.gc);});
+ } else {
+  body+='<div style="font-size:13px;color:#ccc">The G2G store sells <b>premium looks only</b> — the same buildings, dressed for a king. Identical stats, always: <b>G2G buys beauty, never advantage.</b> You pay in real G2G on Base: send it to the store wallet from your own wallet, paste the transaction hash, and the chain itself delivers your look.</div>';
+  body+=storeItem('🚩 Golden Banner','Your crest in gold thread over the gate. Pure look.','coming soon','void(0)',true);
+  body+=storeItem('✨ Cathedral Look','Your Chapel, rebuilt in shining white stone. Same blessing, dressed for heaven. Shows as a ✨ badge on the chapel tile.','$5 in G2G',"buyG2G('cathedral')",!!S.cosmetics.cathedral);
+  body+=storeItem('🏰 Royal Gate Look','A gate worthy of the kingdom you are becoming. Pure look.','coming soon','void(0)',true);
+  body+='<div class="small">'+(STORE_WALLET?('Store wallet: '+STORE_WALLET):'The store wallet is being set — purchases open soon.')+'</div>';
+ }
+ pop('🛒 Store',body,[['Close',closePop]]);
+}
+function storeItem(name,desc,price,fn,dis){return '<div class="storeitem"><div><b>'+name+'</b><br><span style="color:#aaa">'+desc+'</span></div><button onclick="'+fn+'" '+(dis?'disabled':'')+'>'+price+'</button></div>'}
+const CRATES=[{amt:60,price:25},{amt:350,price:120},{amt:800,price:250}];
+function buyCrate(i){ const c=CRATES[i]; if(S.gcoin<c.price)return;
+ const room=Math.min(storeCap()-S.wood,storeCap()-S.stone,storeCap()-S.food);
+ if(room<=0){say('📦 Your stores are full to the beams — raise a 🏭 <b>Warehouse</b> (or upgrade it) before buying crates.');return}
+ S.gcoin-=c.price; const got=Math.min(c.amt,room);
+ S.wood+=got; S.stone+=got; S.food+=got; sfx('coin');
+ say('📦 Crate opened: +'+got+' wood, stone and food.'+(got<c.amt?' The rest would not fit — your stores cap at <b>'+storeCap()+'</b>.':'')); save(); render(); renderStore(); }
+function buyBuilding(id){ const b=BLD[id];
+ if(SINGLETONS.includes(id)&&(count(id)>=1||(S.storehouse[id]||0)>=1)){say('🏗️ One per kingdom — your kingdom already has its '+b.name+'. Upgrade it instead.');return}
+ if(S.gcoin<b.gc)return; S.gcoin-=b.gc;
+ S.storehouse[id]=(S.storehouse[id]||0)+1; sfx('coin');
+ say('📦 A '+b.name+' was delivered to your <b>Royal Storehouse</b>. Tap any empty plot to place it — free.'); save(); render(); renderStore(); }
+
+/* ================= DIPLOMACY ================= */
+function allyCondition(a){ const P=pillars();
+ switch(a.id){
+  case 'shepherd': return {ok:P.happy>=60, txt:'Accepts if your Happiness is 60+ (now '+P.happy+')'};
+  case 'merchant': return {ok:S.traded, txt:'Accepts once you have traded at your Market'};
+  case 'builder':  return {ok:placedCount()>=6, txt:'Accepts if you have 6+ buildings (now '+placedCount()+')'};
+  case 'scholar':  return {ok:S.ironDone||count('school')>=1, txt:'Accepts if you finished Ironworking or built a School'};
+  case 'warlord':  {const w=S.ai.find(x=>x.id==='warlord'); return {ok:S.warrior>=(w.str+w.bonus)-1, txt:'Accepts only if your Warrior Strength is within 1 of his (his '+(w.str+w.bonus)+', yours '+S.warrior+')'};}
+ }
+ return {ok:false,txt:''};
+}
+function openDiplomacy(){
+ if(blockFounding())return;
+ let body='A defensive pact means an attacker faces <b>you and your allies together</b> — their strength joins your raid defense. Max <b>2 allies</b>. One proposal per turn.<br>';
+ S.ai.forEach((a,i)=>{ const d=AI_DEFS.find(x=>x.id===a.id); const c=allyCondition(a); const allied=S.allies.includes(a.id);
+  body+='<div class="storeitem"><div>'+d.icon+' <b>'+d.name+'</b> — strength '+(a.str+a.bonus)+' · wealth '+a.wealth+'<br><span style="color:#aaa">'+(allied?'🤝 Your ally.':c.txt)+'</span></div>'+
+  (allied?'':'<button onclick="proposeAlly('+i+')" '+((S.proposedTurn===S.turn||S.allies.length>=2||!c.ok)?'disabled':'')+'>Propose Pact</button>')+'</div>'; });
+ pop('🤝 Diplomacy',body,[['Close',closePop]]);
+}
+function proposeAlly(i){ const a=S.ai[i]; const d=AI_DEFS.find(x=>x.id===a.id);
+ if(S.proposedTurn===S.turn||S.allies.length>=2)return;
+ S.proposedTurn=S.turn; S.allies.push(a.id); sfx('chime');
+ tick('🤝 '+d.name+' swore a defensive pact with you.');
+ say('🤝 '+d.name+' accepted your pact — their strength now stands behind your walls.');
+ save(); render();
+}
+
+/* ================= AUTOPILOT ================= */
+let SLIDERS=[25,25,25,25];
+const PRESETS={Balanced:[25,25,25,25],Production:[60,15,15,10],Safety:[15,15,60,10],Happiness:[15,60,15,10]};
+function sliderRow(i,label){return '<div class="slidrow"><div class="sl">'+label+'</div><input type="range" min="0" max="100" value="'+SLIDERS[i]+'" oninput="sliderSet('+i+',this.value)"><div class="sv" id="sv'+i+'">'+SLIDERS[i]+'%</div></div>'}
+function openAutopilot(){
+ if(blockFounding())return;
+ let body='While you sleep, your governors work your turns by these weights — <b>decent, never optimal</b>. The Autopilot <b>never attacks, never accepts missions, and earns zero reward points</b>. Mission offers wait as petitions.<br><br>';
+ body+=sliderRow(0,'⚒️ Production')+sliderRow(1,'🎉 Happiness')+sliderRow(2,'🛡️ Safety')+sliderRow(3,'🌿 Health');
+ body+='<div class="tabrow" style="margin-top:8px">'+Object.keys(PRESETS).map(k=>'<button class="house" onclick="applyPreset(\''+k+'\')">'+k+'</button>').join('')+'</div>';
+ body+='<div class="small">Total must be 100 — sliders balance each other automatically. Sleep runs up to 6 turns.</div>';
+ pop('💤 Autopilot',body,[['😴 Sleep — Auto-Turn ×6',function(){runSleep()}],['Stay Awake',closePop]]);
+}
+function sliderSet(i,v){ v=+v; const others=[0,1,2,3].filter(j=>j!==i); let rest=100-v;
+ const osum=others.reduce((a,j)=>a+SLIDERS[j],0);
+ others.forEach(j=>{ SLIDERS[j]=osum>0?Math.round(rest*SLIDERS[j]/osum):Math.round(rest/3); });
+ SLIDERS[i]=v; const diff=100-SLIDERS.reduce((a,c)=>a+c,0); SLIDERS[others[0]]+=diff;
+ for(let j=0;j<4;j++){const e=document.getElementById('sv'+j); if(e)e.textContent=SLIDERS[j]+'%';
+  const inp=document.querySelectorAll('input[type=range]')[j]; if(inp&&j!==i)inp.value=SLIDERS[j];} }
+function applyPreset(k){ SLIDERS=PRESETS[k].slice(); openAutopilot(); }
+function autoSpend(){
+ /* Spend this turn's 3 WP by slider weights. Returns true if anything done. */
+ const order=[0,1,2,3].sort((a,b)=>SLIDERS[b]-SLIDERS[a]); let did=false;
+ const tryBuild=function(ids){ for(const id of ids){ const b=BLD[id]; if(b.minLevel&&S.level<b.minLevel)continue;
+   if(SINGLETONS.includes(id)&&count(id)>=1)continue;
+   let slot=-1;
+   if(NEEDFEAT[id]){ for(let i=0;i<plotCount();i++){const q=S.plots[i]; if(q&&!q.id&&q.feat===NEEDFEAT[id]){slot=i;break}} }
+   else { for(let i=0;i<plotCount();i++){const q=S.plots[i]; if(!(q&&q.id)&&!(q&&q.feat)&&!(q&&q.grounds)){slot=i;break}} }
+   if(slot<0)continue;
+   if(canAfford(b.cost)){ payCost(b.cost); const of=S.plots[slot]&&S.plots[slot].feat; S.plots[slot]={id:id,lv:1}; if(of)S.plots[slot].feat=of; return true; } } return false; };
+ const tryUpgrade=function(ids){ if(S.level<2)return false; let best=-1,bl=99;
+   for(let i=0;i<plotCount();i++){const q=S.plots[i]; if(q&&q.id&&ids.includes(q.id)&&lvlOf(q)<lvlCap()&&lvlOf(q)<bl){bl=lvlOf(q);best=i} }
+   if(best<0)return false; const b=BLD[S.plots[best].id]; if(!canAfford(b.cost))return false;
+   payCost(b.cost); S.plots[best].lv=lvlOf(S.plots[best])+1; return true; };
+ let guard=0;
+ while(S.wp>0&&guard++<6){ let acted=false;
+  for(const k of order){ if(S.wp<=0)break;
+   if(k===0){ if(tryBuild(['farm','sawmill','mason'])){S.wp--;acted=true;did=true}
+     else if(tryUpgrade(['farm','sawmill','mason'])){S.wp--;acted=true;did=true}
+     else if(count('training')>=1&&(S.people-S.warrior)>=6&&S.warrior<warriorCap()&&(S.food>=trainCostOf(S.warCost)&&S.wood>=trainCostOf(S.warCost)&&S.stone>=trainCostOf(S.warCost))){const tc=trainCostOf(S.warCost);S.food-=tc;S.wood-=tc;S.stone-=tc;S.warrior++;S.warCost*=2;S.wp--;acted=true;did=true} }
+   if(k===1){ if(tryBuild(['theater','gardens','chapel','bathhouse','cottage','apartment'])){S.wp--;acted=true;did=true}
+     else if(tryUpgrade(['theater','gardens','chapel','bathhouse','cottage','apartment'])){S.wp--;acted=true;did=true}
+     else if(S.gcoin>=5&&S.food>=10){S.gcoin-=5;S.food-=10;S.feast=3;acted=true;did=true} }
+   if(k===2){ if(tryBuild(['watch','courthouse','jail'])){S.wp--;acted=true;did=true}
+     else if(tryUpgrade(['watch','courthouse','jail'])){S.wp--;acted=true;did=true}
+     else if(S.prisoners>0&&count('chapel')>=1){S.prisoners--;S.reforming.push(2);S.wp--;acted=true;did=true} }
+   if(k===3){ if(tryBuild(['healer','bathhouse'])){S.wp--;acted=true;did=true}
+     else if(tryUpgrade(['healer','bathhouse'])){S.wp--;acted=true;did=true} }
+  }
+  if(!acted)break;
+ }
+ return did;
+}
+function runSleep(){
+ window.IN_SLEEP=true;
+ const before={wood:S.wood,stone:S.stone,food:S.food,people:S.people,gc:S.gcoin};
+ const lines=[]; let turnsRun=0;
+ for(let t=0;t<6;t++){ autoSpend(); const rep=endTurn(false); turnsRun++;
+  rep.forEach(l=>lines.push(l));
+  if(Math.random()<0.25){ const m=genMission(); S.petitions.push(m); lines.push('🤝 A petitioner waits at your gate — a mission offer, held for your return.'); }
+ }
+ window.IN_SLEEP=false;
+ const d=function(k){const v=S[k]-before[k];return (v>=0?'+':'')+v};
+ let body='Your governors worked <b>'+turnsRun+' turns</b> while you slept.<br><br>Wood '+d('wood')+' · Stone '+d('stone')+' · Food '+d('food')+' · People '+d('people')+' · G Coin '+d('gc')+'<br>';
+ if(lines.length)body+='<br>'+lines.slice(0,10).join('<br>');
+ if(S.petitions.length)body+='<br><br>📜 <b>'+S.petitions.length+' petition(s)</b> wait for your judgment — missions are never accepted for you.';
+ body+='<br><br>The Autopilot earned <b>0 reward points</b> — points are for hands that play.';
+ save(); render();
+ pop('💤 While You Slept',body,[['Return to Your Kingdom',function(){showPetitions()}]]);
+}
+function showPetitions(){ if(!S.petitions.length){render();return}
+ const m=S.petitions.shift();
+ pop('📜 A Petition Waits',m.who+' '+m.place+'.<br><br>'+m.trouble+'<br><br>They waited for <b>you</b> — no governor decides mercy.',[
+  ['🤲 Help Them',function(){resolveMission(m); POP_AFTER=function(){showPetitions()}; }],
+  ['🚶 Walk Away',function(){say('The petitioner was turned away.'); save(); showPetitions(); }]]);
+}
+
+/* ================= END TURN — RESOLUTION & THE WORLD ================= */
+function reportLine(t){S.report.push(t)}
+function endTurn(human){
+ if(blockFounding())return;
+ if(human){dayBonus();S.invited=false}
+ const P0=pillars(), sp=hapSpeed(P0.happy)*(S.ironDone?1.1:1);
+ const sickFactor=S.people>0?Math.max(0,(S.people-S.sick)/S.people):1;
+ const prod=Math.max(0,Math.round(1*sp*sickFactor*(bldLv('school')>1?1+0.05*(bldLv('school')-1):1)*100)/100);
+ ['wood','stone','food'].forEach(r=>{ S[r]+=Math.round(prodSum(r)*prod); }); clampStores();
+ /* eating 1:1 */
+ const eat=mouths(); S.food-=eat;
+ if(S.food<0){ S.food=0; reportLine('🍽️ The stores ran dry — some went hungry tonight. Grow more food.'); }
+ /* second-chance progress */
+ let still=[];
+ S.reforming.forEach(left=>{ left--; if(left<=0){ if(S.people<effCap()){ const wasCap=(S.captives||0)>0; if(wasCap)S.captives--; const pts=addPoints(5);
+   if(wasCap&&Math.random()<1/3){ const f=S.ai.find(x=>x.id===S.captiveFrom); if(f)f.bonus=Math.max(-3,(f.bonus||0)-2); reportLine('🕊️ A captive finished the second-chance program — and chose to go home, carrying the story of your mercy.'+(pts?' (+'+pts+' reward points)':'')); }
+   else { S.people++; reportLine(wasCap?'🕊️ A captive finished the second-chance program and chose to stay — a new citizen of your kingdom.'+(pts?' (+'+pts+' reward points)':''):'🕊️ A prisoner finished the second-chance program and came home a citizen.'+(pts?' (+'+pts+' reward points)':'')); } sfx('chime'); } else still.push(0); } else still.push(left); });
+ S.reforming=still;
+ /* feast & unrest decay */
+ if(S.feast>0)S.feast--;
+ if(S.crimeHeat>0)S.crimeHeat=Math.max(0,S.crimeHeat-5);
+ /* crime roll */
+ const P1=pillars();
+ if((P1.safe<60||P1.happy<50)&&Math.random()<0.4){
+  const res=['wood','stone','food'][Math.floor(Math.random()*3)];
+  const canCatch=count('watch')>=1&&count('courthouse')>=1&&count('jail')>=1&&(S.prisoners+S.reforming.length)<jailCap();
+  if(canCatch){ S.prisoners++; reportLine('🗼 Your Watch caught a thief in the night — he sits in your jail. Run Justice (with a Chapel) to give him a second chance.'); }
+  else { const stolen=Math.max(1,Math.floor(S[res]*0.10)); S[res]-=stolen; S.crimeHeat=Math.min(30,S.crimeHeat+8);
+   reportLine('🦹 A thief slipped through your streets and took '+stolen+' '+res+'. '+(count('watch')<1?'You have no Watch House.':'')); }
+ }
+ /* sickness roll */
+ const hCov=covSum('health');
+ if(hCov<S.people){ if(S.sick===0)S.sickTurns=0;
+  const add=1+Math.floor(Math.random()*2); S.sick=Math.min(Math.max(0,S.people-1),S.sick+add); S.sickTurns++;
+  reportLine('🤒 Sickness spreads — '+S.sick+' of your people are ill. They eat but cannot work. Build healers and a spa.');
+  if(S.sickTurns>=3){S.sick=0;S.sickTurns=0;reportLine('🌿 The sickness finally broke on its own. Your people are back on their feet.');}
+ } else if(S.sick>0){ S.sick=0; S.sickTurns=0; reportLine('🌿 With healers covering everyone, the sick recovered.'); }
+ /* births */
+ const P2=pillars();
+ if(S.turn%3===0&&S.people<effCap()&&S.food>=0){ S.people++; reportLine('👶 A child is born in your kingdom — new life, in its season.'); }
+ /* Sentinel's offer (Art, Nov 28): when the city struggles, the bot
+    offers its help in the report — guidance only, never the answer. */
+ const P3=pillars();
+ if(P3.happy<50||S.sick>0||S.food<mouths()||S.crimeHeat>=10) reportLine('🛡️ Sentinel Grind is watching your city struggle. Tap <b>Ask Sentinel</b> below — it is free, and he will point, not carry.');
+ /* the world moves */
+ aiTurns();
+ /* next turn */
+ S.turn++; S.wp=3;
+ const rep=S.report.slice(); S.report=[];
+ save(); render();
+ if(human){ const body=rep.length?rep.join('<br>'):'A quiet night. Your kingdom held its breath, and nothing stirred.';
+  pop('📜 Turn '+S.turn+' — Report',body,[['Take Your Turn',closePop]]); }
+ return rep;
+}
+const AI_LINES={
+ builder:['🏰 The Builder raised another building inside his walls.','🏰 The Builder\'s masons sing while they work — his city grows.'],
+ warlord:['⚔️ The Warlord drilled his warriors at dawn.','⚔️ Smoke rises from the Warlord\'s training ground.'],
+ merchant:['💰 The Merchant\'s caravan left heavy and returned heavier.','💰 The Merchant bought a whole granary, just because he could.'],
+ scholar:['📚 The Scholar\'s scribes copied late into the night.','📚 A new treatise came out of the Scholar\'s school.'],
+ shepherd:['🕊️ The Shepherd reformed a prisoner — hope spreads.','🕊️ Bells rang over the Shepherd\'s fields at evening.']
+};
+function aiTurns(){
+ S.ai.forEach(a=>{ const d=AI_DEFS.find(x=>x.id===a.id);
+  a.wealth+=5+Math.floor(Math.random()*11);
+  a.str=Math.max(a.str,S.level+d.base);
+  if(Math.random()<d.grow){a.bonus=Math.min(3,a.bonus+1); if(a.id==='warlord')tick('⚔️ The Warlord\'s strength grows — now '+(a.str+a.bonus)+'.');}
+  else if(Math.random()<0.4)tick(AI_LINES[a.id][Math.floor(Math.random()*2)]);
+ });
+ /* the Warlord raids weakness — on HIS turn, defense automatic */
+ const w=S.ai.find(x=>x.id==='warlord'); const P=pillars();
+ if(w&&!S.allies.includes('warlord')&&P.safe<55&&Math.random()<0.5){
+  const allyStr=S.allies.reduce((t,id)=>{const a=S.ai.find(x=>x.id===id);return t+(a?a.str+a.bonus:0)},0);
+  const def=armyStr()+3*bldLv('watch')+allyStr;
+  const atk=(w.str+w.bonus)+[-1,0,1][Math.floor(Math.random()*3)];
+  if(def>=atk)reportLine('🛡️ <b>The Warlord tested your kingdom — and your watch held.</b> Defense '+def+' vs his '+atk+(allyStr?' — your allies stood with you.':'.'));
+  else { const res=['wood','stone','food'][Math.floor(Math.random()*3)]; const lost=Math.floor(S[res]*0.2); S[res]-=lost; const cn=casualties(atk-def); let took=0; if((S.people-S.warrior)>5&&Math.random()<0.5){ S.people--; S.taken=(S.taken||0)+1; took=1; }
+   reportLine('🔥 <b>The Warlord broke through your watch</b> (defense '+def+' vs his '+atk+') and ransacked '+lost+' '+res+'.'+(cn>0?' ⚔️ Your army suffered <b>'+cn+' casualties</b> — they were carried home to their families.':'')+(took?' 👥 <b>He carried off one of your people!</b> They are held in his camp — explore the road for the chance to bring them home.':'')+' Strengthen your Warrior and Watch.'); }
+ }
+}
+
+/* ================= MENU & START ================= */
+function openMenu(){
+ const btns=[['🔊 Sound On/Off',function(){toggleMute();openMenu()}]];
+ if(!S.setting)btns.push(['🗺️ Choose Your Country',function(){showWorld()}]);
+ btns.push(
+  ['🗑️ Start Over (new kingdom)',function(){pop('Start Over?','This throws away this kingdom and starts fresh — same fair start as everyone.',[['Yes, Start Over',function(){resetGame()}],['Keep Playing',closePop]])}],
+  ['Close',closePop]);
+ pop('⚙️ Menu','Your kingdom saves itself on this device after every move.'+(S.setting?' It stands in '+SETTINGS[S.setting].icon+' <b>'+SETTINGS[S.setting].name+'</b>.':''),btns);
+}
+function pressStart(){ ambience(); document.getElementById('home').style.display='none'; document.getElementById('howto').style.display='flex'; }
+function showWorld(){ document.getElementById('worldmap').style.display='flex'; }
+function chooseSetting(k){ S.setting=k; document.getElementById('worldmap').style.display='none'; save(); render();
+ if(S.founding)newKingdomPop(); else say('🗺️ Your kingdom stands in '+SETTINGS[k].icon+' <b>'+SETTINGS[k].name+'</b>.'); }
+function newKingdomPop(){ if(S.opened)return; S.opened=true; save();
+ pop('📜 A New Kingdom','Forty-eight plots of open land in '+SETTINGS[S.setting].name+', five people, and rivals\' smoke on every horizon. The land carries 🌲 <b>Forests</b>, 🪨 <b>Stone Outcrops</b> and 💧 <b>Ponds</b> — build each gatherer on its own land and the land gives <b>+3 every turn</b>.<br><br><b>Your next choice: found your home</b> on the 🏰 <b>castle grounds</b> at the head of your land — choose with care, for a home cannot be moved.',[['🏠 Found My Home',closePop]]); }
+function enterGame(){ document.getElementById('home').style.display='none'; document.getElementById('howto').style.display='none';
+ window.STARTED=true; render();
+ if(S.founding&&!S.setting){ showWorld(); return; }
+ if(S.founding){ newKingdomPop(); return; }
+ if(!S.setting&&!S.mapOffered){ S.mapOffered=true; save();
+  pop('🗺️ The World Is Charted','Your kingdom predates the world map. Choose the country it stands in — the look of your ground, offered to every player alike, an advantage to none.',[['🗺️ Choose Your Country',function(){showWorld()}],['Later',closePop]]); return; }
+ newKingdomPop();
+}
+/* test/debug handle for the harness */
+window.gameState=function(){return S};
+load(); render(); renderTicker();
+</script>
+</body></html>
