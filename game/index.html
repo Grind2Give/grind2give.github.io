@@ -39,6 +39,12 @@
   .logline{border-bottom:1px solid #1e331e;padding:5px 0;font-size:14px}
   .seatTag{font-size:11px;background:#00ff41;color:#04150a;border-radius:6px;padding:1px 6px;font-weight:700}
   select,input[type=text]{background:#122512;color:#e8f5e9;border:1px solid #2e4d2e;border-radius:8px;padding:8px;font-size:15px}
+  #skyTint{position:absolute;inset:0;pointer-events:none;z-index:500;transition:background 2s}
+  #glowLayer{position:absolute;inset:0;pointer-events:none;z-index:600;overflow:hidden}
+  .moon{position:absolute;border-radius:50%;background:radial-gradient(circle at 42% 40%,#fdfdf5,#dfe8f5 55%,#b9c9e2);box-shadow:0 0 44px 16px rgba(200,220,255,.45);opacity:0;transition:opacity 2s}
+  .winGlow{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.95),rgba(255,180,70,.55) 45%,rgba(255,160,50,0) 72%);animation:flick 3.2s ease-in-out infinite alternate}
+  .winSpill{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,180,80,.30),rgba(255,160,60,.12) 55%,rgba(255,150,40,0) 78%)}
+  @keyframes flick{from{filter:brightness(.82)}to{filter:brightness(1.12)}}
   .switch{position:relative;width:46px;height:26px;background:#335233;border-radius:20px;cursor:pointer;flex:none}
   .switch:after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#9db89d;transition:.2s}
   .switch.on{background:#00ff41}.switch.on:after{left:23px;background:#04150a}
@@ -50,6 +56,8 @@
   <img class="land" src="land.webp" alt="Your land">
   <div id="pieces"></div>
   <canvas id="life" width="1920" height="1280"></canvas>
+  <div id="skyTint"></div>
+  <div id="glowLayer"></div>
 </div>
 <div class="tabs" id="tabs"></div>
 <div class="panel" id="panel"></div>
@@ -100,12 +108,12 @@ let S=null;
 function freshState(){return {
  wood:29,stone:19,food:34,gc:30,people:5,warriors:1,drill:1,xp:0,level:1,
  b:{},cot:{},apt:{},jobs:[],growT:0,
- pilot:{housing:false,train:false},
+ pilot:{housing:false,train:false}, tone:'fair',
  log:[],lastTick:Date.now(),started:Date.now()
 };}
 ORDER.forEach(id=>{});
 function save(){S.lastTick=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}}
-function load(){try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=JSON.parse(raw);return true}}catch(e){} S=freshState();return false}
+function load(){try{const raw=localStorage.getItem(SAVE_KEY);if(raw){S=JSON.parse(raw);if(!S.tone)S.tone='fair';return true}}catch(e){} S=freshState();return false}
 /* ================= HELPERS ================= */
 const $=id=>document.getElementById(id);
 const fl=n=>Math.floor(n);
@@ -259,15 +267,15 @@ function startTrain(rep){
 }
 /* ================= UI ================= */
 let TAB='build', SEL=null;
-function phaseName(h){return h<5?'Night':h<7?'Dawn':h<12?'Morning':h<17?'Afternoon':h<19?'Evening':h<22?'Dusk':'Night'}
+function phaseName(h){return h<5?'Night':h<8?'Sunrise':h<17?'Day':h<20?'Sunset':'Night'}
 function renderTop(){
  const P=pillars(),R=prodRates(),now=new Date();
  $('topbar').innerHTML=
- `<span class="res">🪵 <b>${fl(S.wood)}</b>/${storageCap()}</span><span class="res">🪨 <b>${fl(S.stone)}</b></span>`+
- `<span class="res">🌾 <b>${fl(S.food)}</b></span><span class="res">🪙 <b>${fl(S.gc)}</b> GC</span>`+
- `<span class="res">👥 <b>${S.people+S.warriors}</b>/${beds()}</span><span class="res">⚔️ <b>${S.warriors}</b></span>`+
- `<span class="res">⭐ Lv <b>${S.level}</b></span><span class="res">😊 <b>${fl(P.happy)}</b></span>`+
- `<span class="clock">${phaseName(now.getHours())} · ${now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · crews ${crews()-buildJobs().length}/${crews()} free</span>`;
+ `<span class="res">🪵 Wood <b>${fl(S.wood)}</b> of ${storageCap()}</span><span class="res">🪨 Stone <b>${fl(S.stone)}</b> of ${storageCap()}</span>`+
+ `<span class="res">🌾 Food <b>${fl(S.food)}</b> of ${storageCap()}</span><span class="res">🪙 G Coin <b>${fl(S.gc)}</b></span>`+
+ `<span class="res">👥 People <b>${S.people+S.warriors}</b> of ${beds()} beds</span><span class="res">⚔️ Warriors <b>${S.warriors}</b></span>`+
+ `<span class="res">⭐ Kingdom Level <b>${S.level}</b></span><span class="res">😊 Happiness <b>${fl(P.happy)}</b></span>`+
+ `<span class="clock">${phaseName(now.getHours())} · ${now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · Builders free: ${crews()-buildJobs().length} of ${crews()}</span>`;
 }
 function pieceEl(key,src,building,job){
  const b=SEATS[key]; if(!b)return;
@@ -357,7 +365,12 @@ function render(){
    ${bar('🍞 Fed',P.fed)}${bar('🎭 Quality of Life',P.qol)}${bar('🛡️ Safe',P.safe)}${bar('🌿 Health',P.health)}
    <div class="small">Happiness ${fl(P.happy)} · production ×${R.mult.toFixed(2)} · people eat ${R.eat.toFixed(1)} food/hr</div>
    <div class="small">Coming in: 🌾 ${R.food.toFixed(1)}/hr · 🪵 ${R.wood.toFixed(1)}/hr · 🪨 ${R.stone.toFixed(1)}/hr · storage ${storageCap()} each</div></div>`;
-   h+=`<div class="card"><h3>🎯 Training Ground</h3><div class="row">
+   h+=`<div class="card"><h3>🧑‍🤝‍🧑 Your People</h3>
+ <div class="sub">Choose the look of your kingdom's people — it changes everyone in the city, right away.</div>
+ <div class="row" style="margin-top:8px;gap:8px">
+  ${[['fair','#f2c9a0','Fair'],['light','#d9a066','Light Brown'],['brown','#a66e42','Brown'],['dark','#6e442a','Dark Brown']].map(([v,c,n])=>`<button class="btn ${S.tone===v?'':'alt'}" onclick="setTone('${v}')"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${c};margin-right:6px;vertical-align:-1px"></span>${n}</button>`).join('')}
+ </div></div>`;
+ h+=`<div class="card"><h3>🎯 Training Ground</h3><div class="row">
    <button class="btn" ${lv('training')&&S.warriors<warriorBeds()&&canPay({food:5,wood:5})&&!S.jobs.some(j=>j.kind==='train')?'':'disabled'} onclick="uiTrain()">Train Warrior · 5 food · 5 wood · ${fmtTime(TRAIN_TIME)}</button>
    <button class="btn ghost" ${lv('training')&&S.drill<5&&canPay({food:4})&&!S.jobs.some(j=>j.kind==='drill')?'':'disabled'} onclick="uiDrill()">Drill (Lv${S.drill}) · 4 food · ${fmtTime(DRILL_TIME)}</button>
    <button class="btn ghost" ${lv('training')&&!S.jobs.some(j=>j.kind==='mission')?'':'disabled'} onclick="uiMission()">Send Scouts · ${fmtTime(MISSION_TIME)}</button></div>
@@ -409,6 +422,16 @@ function uiTrade(k){const L=lv('market');
 const SPR={};
 ['leader','farmer','lumb','mason','warrior'].forEach(r=>{SPR[r]={f:new Image(),b:new Image()};
  SPR[r].f.src='live/spr-'+r+'-f.png'; SPR[r].b.src='live/spr-'+r+'-b.png';});
+/* walk-cycle frames: [stride, stand, stride, stand] per direction */
+const ATLAS_META={"fair":{"leader":{"f":[[0,1625,291,525],[1681,1096,264,527],[1127,555,238,530],[378,555,256,533],[885,555,242,531],[1132,1096,256,528],[634,555,251,532],[1365,555,274,530]],"b":[[395,556,261,538],[927,556,264,537],[0,1636,278,529],[1454,556,279,534],[1191,556,263,536],[1733,556,247,534],[278,1636,247,523],[656,556,271,538]]},"warrior":{"f":[[1454,1625,270,506],[1185,1625,269,513],[0,2626,248,459],[0,2150,271,476],[840,2150,275,461],[1408,2150,294,460],[524,2626,320,456],[1160,2626,312,454]],"b":[[520,2165,266,494],[264,2165,256,499],[786,2165,267,493],[1335,1636,266,514],[0,2165,264,503],[525,1636,264,519],[1072,1636,263,517],[1601,1636,266,514]]},"farmer":{"f":[[0,1096,840,529],[1388,1096,293,528],[840,1096,292,529],[591,1625,302,524],[893,1625,292,523],[291,1625,300,525]],"b":[[1397,1102,279,531],[0,1102,286,534],[789,1636,283,519],[1115,1102,282,532],[286,1102,550,534],[1676,1102,282,530],[836,1102,279,533]]},"lumb":{"f":[[844,2626,316,455],[1702,2150,277,460],[1472,2626,307,450],[1115,2150,293,461],[1724,1625,274,484],[271,2150,286,466],[557,2150,283,463],[248,2626,276,459]],"b":[[285,2668,297,471],[582,2668,274,461],[1135,2668,283,455],[1334,2165,285,477],[0,2668,285,472],[856,2668,279,461],[1053,2165,281,478],[1619,2165,283,476]]},"mason":{"f":[[0,555,378,541],[1151,0,369,548],[335,0,408,549],[0,0,335,555],[743,0,408,549],[1520,0,369,548]],"b":[[0,556,395,546],[682,0,359,555],[0,0,341,556],[1041,0,354,555],[341,0,341,556],[1395,0,359,555]]}},"light":{"leader":{"f":[[0,1625,291,525],[1681,1096,264,527],[1127,555,238,530],[378,555,256,533],[885,555,242,531],[1132,1096,256,528],[634,555,251,532],[1365,555,274,530]],"b":[[395,556,261,538],[927,556,264,537],[0,1636,278,529],[1454,556,279,534],[1191,556,263,536],[1733,556,247,534],[278,1636,247,523],[656,556,271,538]]},"warrior":{"f":[[1454,1625,270,506],[1185,1625,269,513],[0,2626,248,459],[0,2150,271,476],[840,2150,275,461],[1408,2150,294,460],[524,2626,320,456],[1160,2626,312,454]],"b":[[520,2165,266,494],[264,2165,256,499],[786,2165,267,493],[1335,1636,266,514],[0,2165,264,503],[525,1636,264,519],[1072,1636,263,517],[1601,1636,266,514]]},"farmer":{"f":[[0,1096,840,529],[1388,1096,293,528],[840,1096,292,529],[591,1625,302,524],[893,1625,292,523],[291,1625,300,525]],"b":[[1397,1102,279,531],[0,1102,286,534],[789,1636,283,519],[1115,1102,282,532],[286,1102,550,534],[1676,1102,282,530],[836,1102,279,533]]},"lumb":{"f":[[844,2626,316,455],[1702,2150,277,460],[1472,2626,307,450],[1115,2150,293,461],[1724,1625,274,484],[271,2150,286,466],[557,2150,283,463],[248,2626,276,459]],"b":[[285,2668,297,471],[582,2668,274,461],[1135,2668,283,455],[1334,2165,285,477],[0,2668,285,472],[856,2668,279,461],[1053,2165,281,478],[1619,2165,283,476]]},"mason":{"f":[[0,555,378,541],[1151,0,369,548],[335,0,408,549],[0,0,335,555],[743,0,408,549],[1520,0,369,548]],"b":[[0,556,395,546],[682,0,359,555],[0,0,341,556],[1041,0,354,555],[341,0,341,556],[1395,0,359,555]]}},"brown":{"leader":{"f":[[0,1625,291,525],[1681,1096,264,527],[1127,555,238,530],[378,555,256,533],[885,555,242,531],[1132,1096,256,528],[634,555,251,532],[1365,555,274,530]],"b":[[395,556,261,538],[927,556,264,537],[0,1636,278,529],[1454,556,279,534],[1191,556,263,536],[1733,556,247,534],[278,1636,247,523],[656,556,271,538]]},"warrior":{"f":[[1454,1625,270,506],[1185,1625,269,513],[0,2626,248,459],[0,2150,271,476],[840,2150,275,461],[1408,2150,294,460],[524,2626,320,456],[1160,2626,312,454]],"b":[[520,2165,266,494],[264,2165,256,499],[786,2165,267,493],[1335,1636,266,514],[0,2165,264,503],[525,1636,264,519],[1072,1636,263,517],[1601,1636,266,514]]},"farmer":{"f":[[0,1096,840,529],[1388,1096,293,528],[840,1096,292,529],[591,1625,302,524],[893,1625,292,523],[291,1625,300,525]],"b":[[1397,1102,279,531],[0,1102,286,534],[789,1636,283,519],[1115,1102,282,532],[286,1102,550,534],[1676,1102,282,530],[836,1102,279,533]]},"lumb":{"f":[[844,2626,316,455],[1702,2150,277,460],[1472,2626,307,450],[1115,2150,293,461],[1724,1625,274,484],[271,2150,286,466],[557,2150,283,463],[248,2626,276,459]],"b":[[285,2668,297,471],[582,2668,274,461],[1135,2668,283,455],[1334,2165,285,477],[0,2668,285,472],[856,2668,279,461],[1053,2165,281,478],[1619,2165,283,476]]},"mason":{"f":[[0,555,378,541],[1151,0,369,548],[335,0,408,549],[0,0,335,555],[743,0,408,549],[1520,0,369,548]],"b":[[0,556,395,546],[682,0,359,555],[0,0,341,556],[1041,0,354,555],[341,0,341,556],[1395,0,359,555]]}},"dark":{"leader":{"f":[[0,1625,291,525],[1681,1096,264,527],[1127,555,238,530],[378,555,256,533],[885,555,242,531],[1132,1096,256,528],[634,555,251,532],[1365,555,274,530]],"b":[[395,556,261,538],[927,556,264,537],[0,1636,278,529],[1454,556,279,534],[1191,556,263,536],[1733,556,247,534],[278,1636,247,523],[656,556,271,538]]},"warrior":{"f":[[1454,1625,270,506],[1185,1625,269,513],[0,2626,248,459],[0,2150,271,476],[840,2150,275,461],[1408,2150,294,460],[524,2626,320,456],[1160,2626,312,454]],"b":[[520,2165,266,494],[264,2165,256,499],[786,2165,267,493],[1335,1636,266,514],[0,2165,264,503],[525,1636,264,519],[1072,1636,263,517],[1601,1636,266,514]]},"farmer":{"f":[[0,1096,840,529],[1388,1096,293,528],[840,1096,292,529],[591,1625,302,524],[893,1625,292,523],[291,1625,300,525]],"b":[[1397,1102,279,531],[0,1102,286,534],[789,1636,283,519],[1115,1102,282,532],[286,1102,550,534],[1676,1102,282,530],[836,1102,279,533]]},"lumb":{"f":[[844,2626,316,455],[1702,2150,277,460],[1472,2626,307,450],[1115,2150,293,461],[1724,1625,274,484],[271,2150,286,466],[557,2150,283,463],[248,2626,276,459]],"b":[[285,2668,297,471],[582,2668,274,461],[1135,2668,283,455],[1334,2165,285,477],[0,2668,285,472],[856,2668,279,461],[1053,2165,281,478],[1619,2165,283,476]]},"mason":{"f":[[0,555,378,541],[1151,0,369,548],[335,0,408,549],[0,0,335,555],[743,0,408,549],[1520,0,369,548]],"b":[[0,556,395,546],[682,0,359,555],[0,0,341,556],[1041,0,354,555],[341,0,341,556],[1395,0,359,555]]}}};
+const ANIM_META={leader:{f:{n:8,idle:2},b:{n:8,idle:5}},warrior:{f:{n:8,idle:1},b:{n:8,idle:5}},farmer:{f:{n:6,idle:2},b:{n:7,idle:6}},lumb:{f:{n:8,idle:4},b:{n:8,idle:6}},mason:{f:{n:6,idle:3},b:{n:6,idle:2}}};
+const ANIM={};
+const ATLAS_IMG={};
+function buildAnim(){
+ for(const t of ['fair','light','brown','dark']){ ATLAS_IMG[t]={};
+  for(const s of ['f','b']){ const img=new Image(); img.src='live/atlas-'+t+'-'+s+'.webp'; ATLAS_IMG[t][s]=img; } }
+}
+function setTone(t){S.tone=t; buildAnim(); save(); render();}
 const POIS=[[485,568],[497,548],[755,522],[691,602],[880,482],[235,815],[300,150],[620,470],[420,520]];
 const FARM_SPOTS=[[150,692],[215,668],[180,738],[128,728]];
 const LUMB_SPOTS=[[112,302],[152,338],[96,348],[215,478]];
@@ -420,20 +443,25 @@ function mkAgent(role,spr,x,y,spots){
  return {role,spr,x,y,tx:x,ty:y,idle:Math.random()*3,spots:spots||null,work:role!=='citizen',ph:Math.random()*6.28};
 }
 function desiredAgents(){
+ /* The screen shows your people, never more than 30. Five are LOCKED — always on stage:
+    the Leader, the Lumberjack, the Mason, the Farmer, and the Captain of the guard.
+    Then your warriors, then your citizens fill the stage up to the count of your people. */
  const h=new Date().getHours();
  const night=(h>=22||h<5), evening=(h>=18&&h<22);
- const citN=night?2:evening?6:Math.min(12,2+Math.floor(S.people/2));
+ const target=Math.min(30, S.people+S.warriors);
  const list=[];
  list.push({role:'leader',spr:'leader',spots:null});
- for(let i=0;i<citN;i++)list.push({role:'citizen',spr:i%2?'farmer':'leader',spots:null});
- /* workers: the lumberjack and mason work the land from the start; others join when their building stands */
  list.push({role:'worker',spr:'lumb',spots:LUMB_SPOTS});
  list.push({role:'worker',spr:'mason',spots:MASON_SPOTS});
- if(lv('farm'))list.push({role:'worker',spr:'farmer',spots:FARM_SPOTS});
- if(lv('sawmill'))list.push({role:'worker',spr:'lumb',spots:[[215,478],[180,500]]});
- const solN=Math.min(6,S.warriors);
- for(let i=0;i<solN;i++)list.push({role:'soldier',spr:'warrior',spots:lv('training')?TRAIN_SPOTS:[[880,780],[850,760]]});
- return list;
+ list.push({role:'worker',spr:'farmer',spots:lv('farm')?FARM_SPOTS:[[150,760],[235,815],[190,700]]});
+ list.push({role:'soldier',spr:'warrior',spots:lv('training')?TRAIN_SPOTS:[[880,780],[850,760]]});
+ if(lv('sawmill')&&list.length<30)list.push({role:'worker',spr:'lumb',spots:[[215,478],[180,500]]});
+ const extraSoldiers=Math.max(0, Math.min(S.warriors-1, 8));
+ for(let i=0;i<extraSoldiers;i++)list.push({role:'soldier',spr:'warrior',spots:lv('training')?TRAIN_SPOTS:[[880,780],[850,760]]});
+ let citizens=Math.max(0, target-list.length);
+ if(night)citizens=Math.min(citizens,2); else if(evening)citizens=Math.min(citizens,Math.ceil(citizens/2)+2);
+ for(let i=0;i<citizens;i++)list.push({role:'citizen',spr:i%2?'farmer':'leader',spots:null});
+ return list.slice(0,30);
 }
 function syncAgents(){
  const want=desiredAgents();
@@ -452,8 +480,8 @@ function syncAgents(){
 function stepAgents(dt){
  for(const a of agents){
    const dx=a.tx-a.x, dy=a.ty-a.y, dist=Math.hypot(dx,dy);
-   if(dist>4){const sp=30*dt; a.x+=dx/dist*Math.min(sp,dist); a.y+=dy/dist*Math.min(sp,dist); a.face=dy>=0?'f':'b';}
-   else { a.idle-=dt;
+   if(dist>4){const sp=30*dt; a.x+=dx/dist*Math.min(sp,dist); a.y+=dy/dist*Math.min(sp,dist); a.face=dy>=0?'f':'b'; a.moving=true; a.dist=(a.dist||0)+Math.min(sp,dist);}
+   else { a.moving=false; a.idle-=dt;
      if(a.idle<=0){
        if(a.spots){const s=a.spots[fl(Math.random()*a.spots.length)]; a.tx=s[0]+Math.random()*16-8; a.ty=s[1]+Math.random()*10-5; a.idle=3+Math.random()*4;}
        else if(a.role==='leader'){const s=Math.random()<0.5?[300,150]:POIS[fl(Math.random()*POIS.length)]; a.tx=s[0]; a.ty=s[1]; a.idle=4+Math.random()*6;}
@@ -470,19 +498,127 @@ function drawAgents(t){
  ctx.clearRect(0,0,cv.width,cv.height);
  const sorted=[...agents].sort((a,b)=>a.y-b.y);
  for(const a of sorted){
-   const img=SPR[a.spr]&&(a.face==='b'?SPR[a.spr].b:SPR[a.spr].f);
    const px=a.x/1000*cv.width, py=a.y/1000*cv.height;
-   const bob=a.work&&Math.hypot(a.tx-a.x,a.ty-a.y)<=4?Math.sin(t/280+a.ph)*3:0;
-   if(img&&img.complete&&img.naturalWidth>0){
-     const hh=70, ww=hh*img.naturalWidth/img.naturalHeight;
+   /* ground shadow — feet stay planted on the earth */
+   ctx.fillStyle='rgba(20,30,10,0.35)';
+   ctx.beginPath(); ctx.ellipse(px,py-2,26,8,0,0,6.29); ctx.fill();
+   let img=null, arc=null, aat=null;
+   const face=a.face==='b'?'b':'f';
+   const tone=S.tone||'fair', at=ATLAS_IMG[tone]&&ATLAS_IMG[tone][face], am=ATLAS_META[tone];
+   if(at&&at.complete&&at.naturalWidth&&am&&am[a.spr]){
+     const fr=am[a.spr][face];
+     const idleI=(ANIM_META[a.spr]&&ANIM_META[a.spr][face].idle)||1;
+     const rc=fr[a.moving?Math.floor((a.dist||0)/6)%fr.length:idleI]||fr[0];
+     if(rc){arc=rc; aat=at; img='atlas';}
+   }
+   if(!img)img=SPR[a.spr]&&(face==='b'?SPR[a.spr].b:SPR[a.spr].f);
+   const nFrames=(ANIM_META[a.spr]&&ANIM_META[a.spr][face].n)||6;
+   const bob=a.moving?-2.1*Math.abs(Math.sin((a.dist||0)/(3*nFrames)*Math.PI)):(a.work?Math.sin(t/280+a.ph)*1.6:0);
+   if(img==='atlas'){ if(arc){const hh=68, ww=hh*arc[2]/arc[3]; ctx.drawImage(aat,arc[0],arc[1],arc[2],arc[3],px-ww/2,py-hh+bob,ww,hh);} }
+   else if(img&&img.complete&&img.naturalWidth>0){
+     const hh=68, ww=hh*img.naturalWidth/img.naturalHeight;
      ctx.drawImage(img,px-ww/2,py-hh+bob,ww,hh);
    } else {ctx.fillStyle='#00ff41'; ctx.beginPath(); ctx.arc(px,py-8,7,0,6.29); ctx.fill();}
  }
+ drawFx(ctx,performance.now());
 }
 let lastFrame=performance.now();
+
+// ============ LIVING WORLD — sky, smoke, flowing water (same map for every player) ============
+const RIVER=[[95,272],[118,318],[138,372],[140,428],[112,486],[98,556],[62,628],[30,686]];
+const RIVER_LEN=[]; {let L=0; for(let i=0;i<RIVER.length;i++){ if(i){L+=Math.hypot(RIVER[i][0]-RIVER[i-1][0],RIVER[i][1]-RIVER[i-1][1]);} RIVER_LEN.push(L);} }
+const RIVER_TOTAL=RIVER_LEN[RIVER_LEN.length-1];
+function riverPoint(s){
+ if(s<=0)return{x:RIVER[0][0],y:RIVER[0][1]};
+ for(let i=1;i<RIVER.length;i++){ if(s<=RIVER_LEN[i]){ const seg=RIVER_LEN[i]-RIVER_LEN[i-1], f=seg?(s-RIVER_LEN[i-1])/seg:0;
+   return {x:RIVER[i-1][0]+(RIVER[i][0]-RIVER[i-1][0])*f, y:RIVER[i-1][1]+(RIVER[i][1]-RIVER[i-1][1])*f}; } }
+ const n=RIVER.length; return {x:RIVER[n-1][0],y:RIVER[n-1][1]};
+}
+const PONDS=[[228,818],[862,412]];
+let SMOKE=[], FLOW=[], RIPPLES=[], NIGHT_F=0, NIGHT_PIN=null;
+function builtPieces(){ const out=[];
+ for(const k of COT_SEATS) if(S.cot[k]) out.push([k,SEATS[k]]);
+ for(const k of APT_SEATS) if(S.apt[k]) out.push([k,SEATS[k]]);
+ for(const k in SEATS){ if(k==='home'||COT_SEATS.includes(k)||APT_SEATS.includes(k))continue; if(lv(k)>0)out.push([k,SEATS[k]]); }
+ return out; }
+function chimneys(){
+ const list=[];
+ const hb=SEATS.home; list.push([(hb[0]+hb[2]*0.30)*10,(hb[1]+hb[3]*0.04)*10]);
+ for(const [key,box] of builtPieces()){
+   if(key.indexOf('cottage')===0||key.indexOf('apartment')===0) list.push([(box[0]+box[2]*0.44)*10,(box[1]+box[3]*0.05)*10]);
+ }
+ return list;
+}
+function stepFx(dt){
+ if(Math.random()<dt*7){ const ch=chimneys(); if(ch.length){ const c=ch[Math.floor(Math.random()*ch.length)];
+   SMOKE.push({x:c[0]+(Math.random()*8-4), y:c[1], r:5+Math.random()*3, a:0.34, vy:-(13+Math.random()*6), vx:2.5+Math.random()*2, t:0}); } }
+ SMOKE=SMOKE.filter(p=>(p.t+=dt)<7);
+ for(const p of SMOKE){ p.y+=p.vy*dt; p.x+=p.vx*dt+Math.sin(p.t*1.4+p.y*0.02)*3.5*dt; p.r+=7.5*dt; }
+ if(SMOKE.length>170)SMOKE.splice(0,SMOKE.length-170);
+ if(Math.random()<dt*16) FLOW.push({s:0, sp:52+Math.random()*22, w:Math.random()*7-3.5});
+ FLOW=FLOW.filter(p=>(p.s+=p.sp*dt)<RIVER_TOTAL);
+ if(Math.random()<dt*1.4){ const pd=PONDS[Math.floor(Math.random()*PONDS.length)];
+   RIPPLES.push({x:pd[0]+(Math.random()*36-18), y:pd[1]+(Math.random()*16-8), t:0}); }
+ RIPPLES=RIPPLES.filter(r=>(r.t+=dt)<3.2);
+}
+function drawFx(ctx,t){
+ ctx.save(); ctx.lineCap='round';
+ for(const p of FLOW){ const q=riverPoint(p.s), q2=riverPoint(Math.max(0,p.s-13));
+   const fade=Math.min(1,p.s/40)*Math.min(1,(RIVER_TOTAL-p.s)/40);
+   const falls=p.s>40&&p.s<150;
+   ctx.strokeStyle='rgba('+(falls?'235,246,255':'205,232,250')+','+(0.34*fade)+')'; ctx.lineWidth=falls?3.4:2.4;
+   ctx.beginPath(); ctx.moveTo((q.x+p.w)*1.92,q.y*1.28); ctx.lineTo((q2.x+p.w)*1.92,q2.y*1.28); ctx.stroke(); }
+ for(const r of RIPPLES){ const f=r.t/3.2;
+   ctx.strokeStyle='rgba(215,238,255,'+(0.30*(1-f))+')'; ctx.lineWidth=1.6;
+   ctx.beginPath(); ctx.ellipse(r.x*1.92, r.y*1.28, (6+f*30)*1.92, (6+f*30)*1.28*0.42, 0, 0, Math.PI*2); ctx.stroke(); }
+ for(const p of SMOKE){ const fade=Math.min(1,p.t/0.8)*Math.max(0,1-(p.t-4.5)/2.5);
+   const g=ctx.createRadialGradient(p.x*1.92,p.y*1.28,0,p.x*1.92,p.y*1.28,p.r*1.92);
+   const tone=NIGHT_F>0.5?'205,214,235':'238,240,242';
+   g.addColorStop(0,'rgba('+tone+','+(0.30*fade)+')'); g.addColorStop(1,'rgba('+tone+',0)');
+   ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x*1.92,p.y*1.28,p.r*1.92,0,Math.PI*2); ctx.fill(); }
+ ctx.restore();
+}
+const SKY_KEYS=[ // three lightings: bright day / dim sunrise+sunset / dark moonlit night
+ [0,13,20,58,0.46,1],[4.8,13,20,58,0.46,1],[6.2,88,66,74,0.24,0.4],[7.8,0,0,0,0,0],
+ [16.8,0,0,0,0,0],[18.4,88,66,74,0.24,0.4],[19.8,13,20,58,0.46,1],[24,13,20,58,0.46,1]];
+function skyAt(h){
+ for(let i=1;i<SKY_KEYS.length;i++){ if(h<=SKY_KEYS[i][0]){ const a=SKY_KEYS[i-1], b=SKY_KEYS[i], f=(h-a[0])/((b[0]-a[0])||1);
+   const L=(u,v)=>u+(v-u)*f; return {r:L(a[1],b[1]),g:L(a[2],b[2]),b:L(a[3],b[3]),al:L(a[4],b[4]),nf:L(a[5],b[5])}; } }
+ return {r:14,g:22,b:64,al:0.44,nf:1};
+}
+function glowSig(){ return Object.keys(S.b).join(',')+Object.keys(S.cot).length+Object.keys(S.apt).length; }
+function buildGlows(){
+ const gl=document.getElementById('glowLayer'); if(!gl)return;
+ gl.dataset.built='1'; gl.dataset.sig=glowSig();
+ let h='';
+ const spot=(box,fy,coreW,flat)=>{ const cx=box[0]+box[2]*0.5;
+   const wy=box[1]+box[3]*fy, ww=box[2]*coreW;
+   h+='<div class="winGlow" style="left:'+(cx-ww/2)+'%;top:'+(wy-ww*0.26)+'%;width:'+ww+'%;padding-top:'+(ww*0.52)+'%;animation-delay:'+(Math.random()*3).toFixed(1)+'s"></div>';
+   const gy=box[1]+box[3]*0.97, gw=box[2]*(flat?0.85:0.6);
+   h+='<div class="winSpill" style="left:'+(cx-gw/2)+'%;top:'+(gy-gw*0.14)+'%;width:'+gw+'%;padding-top:'+(gw*0.28)+'"></div>'; };
+ spot(SEATS.home,0.50,0.21,false);
+ for(const [key,box] of builtPieces()){
+   if(key.indexOf('apartment')===0)spot(box,0.46,0.36,true);
+   else if(key.indexOf('cottage')===0)spot(box,0.50,0.22,false);
+   else if(key==='chapel'||key==='theater')spot(box,0.45,0.20,false);
+   else if(key==='market')spot(box,0.55,0.18,false);
+ }
+ gl.innerHTML=h;
+}
+function applySky(){
+ const now=new Date(); const h=now.getHours()+now.getMinutes()/60;
+ const sk=NIGHT_PIN!==null?{r:14,g:22,b:64,al:0.44,nf:NIGHT_PIN}:skyAt(h);
+ NIGHT_F=sk.nf;
+ const tint=document.getElementById('skyTint'); if(tint)tint.style.background='rgba('+(sk.r|0)+','+(sk.g|0)+','+(sk.b|0)+','+sk.al+')';
+ const gl=document.getElementById('glowLayer'); if(!gl)return;
+ if(gl.dataset.sig!==glowSig())buildGlows();
+ gl.style.opacity=sk.nf.toFixed(2);
+}
+setInterval(applySky, 30000);
+
 function frame(now){
  const dt=Math.min(0.05,(now-lastFrame)/1000); lastFrame=now;
- stepAgents(dt); drawAgents(now);
+ stepAgents(dt); stepFx(dt); drawAgents(now);
  requestAnimationFrame(frame);
 }
 /* ================= BOOT ================= */
@@ -519,7 +655,8 @@ setInterval(save,15000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('beforeunload',save);
 if(awayReport)setTimeout(()=>showModal('While you were away',awayReport),600);
-window.G={get S(){return S},advance,startBuild,startUpgrade,startTrain,beds,pillars,prodRates,TIMES,AI,agents:()=>agents,bootAway,render};
+buildAnim(); applySky();
+window.G={get S(){return S},get ANIM(){return ANIM},setTone,skyAt,applySky,setNightF(v){NIGHT_PIN=v;applySky();},fxCounts(){return{smoke:SMOKE.length,flow:FLOW.length,night:NIGHT_F}},advance,startBuild,startUpgrade,startTrain,beds,pillars,prodRates,TIMES,AI,agents:()=>agents,bootAway,render};
 </script>
 </body>
 </html>
